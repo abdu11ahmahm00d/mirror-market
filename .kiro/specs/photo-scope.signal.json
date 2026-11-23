@@ -1,0 +1,20 @@
+{
+  "id": "photo-scope",
+  "signalName": "photo-scope",
+  "module": "photo-scope",
+  "function": "evaluatePhotoScope",
+  "constantAlias": "PHOTO_SCOPE_SIGNAL_NAME",
+  "decisionRule": "photo scope covers current listing when every observation lists it; contradiction dominates; absent data is unknown",
+  "claims": {
+    "contradictory": "conflicting photo-scope evidence across receipts",
+    "unknown": "photo scope unknown: no conclusive photo data",
+    "offScope": "photo observed on other listings but not this one",
+    "covered": "photo evidence covers this listing"
+  },
+  "readme": {
+    "heading": "## Hook-generated signal row",
+    "feature": "Photo scope (hook-generated fourth signal)",
+    "how": "`.kiro/hooks/generate-signal.json` fires on `.kiro/specs/photo-scope.signal.json` and emits analyzer + PBT test + registry entry",
+    "why": "Proves the Kiro hook fires with a reviewer-checkable before/after artifact diff, not just a configured hook"
+  }
+}

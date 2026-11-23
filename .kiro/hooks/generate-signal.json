@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "generate-signal",
+      "description": "Generate the fourth signal pack (analyzer, PBT test, registry entry, README row) and the before/after artifact trace from a committed signal spec.",
+      "trigger": "FileCreate",
+      "matcher": "specs.*\\.signal\\.json$",
+      "enabled": true,
+      "timeout": 0,
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/generate-signal.ts --spec .kiro/specs/photo-scope.signal.json"
+      }
+    }
+  ]
+}

@@ -31,3 +31,9 @@ Severity ghosts, trust scores, graveyards, one-engine-two-apps novelty, "risk wi
 6. Sub-3-minute video, Kiro feature table, writeup with prior-art citations
 
 See `01_DECISION/BUILD_DECISION_ADDENDUM.md` and `01_DECISION/INJECTION_CANDIDATES.md` for the full rationale.
+
+## Hook-generated signal row
+
+| Feature | How | Why It Mattered |
+| --- | --- | --- |
+| Photo scope (hook-generated fourth signal) | `.kiro/hooks/generate-signal.json` fires on `.kiro/specs/photo-scope.signal.json` and emits analyzer + PBT test + registry entry | Proves the Kiro hook fires with a reviewer-checkable before/after artifact diff, not just a configured hook |
