@@ -22,3 +22,4 @@ dist/
 # Demo films (demo-director): re-render from their scripts; never commit them.
 /films/
 .playwright-mcp/
+WBS_LIVE.md

@@ -10,5 +10,5 @@
     "types": [],
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["04_BUILD", "vitest.config.ts"]
+  "include": ["04_BUILD", "04_BUILD/server", "vitest.config.ts"]
 }

@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "start": "node --experimental-transform-types --import ./04_BUILD/server/register.mjs ./04_BUILD/server/index.ts",
+    "dev:server": "node --watch --experimental-transform-types --import ./04_BUILD/server/register.mjs ./04_BUILD/server/index.ts"
   },
   "devDependencies": {
     "fast-check": "4.11.0",
@@ -13,6 +15,9 @@
     "vitest": "5.1.1"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2"
+    "@huggingface/inference": "4.13.33",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "express": "5.3.0",
+    "zod": "4.6.7"
   }
 }
