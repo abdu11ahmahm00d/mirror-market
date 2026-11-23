@@ -121,12 +121,8 @@ export function renderFindingCard(
   const contradictory = finding.knowledge === KnowledgeState.Contradictory;
   const variant = unknown ? "unknown" : contradictory ? "contradictory" : "observed";
   const copy = copyFor(finding, index);
-  const article = makeElement(
-    "article",
-    `finding-card finding-card--${variant} finding-card--tilt-${index % 2 === 0 ? "a" : "b"}`
-  );
+  const article = makeElement("article", `finding-card finding-card--${variant}`);
   article.dataset.knowledge = finding.knowledge;
-  article.style.setProperty("--settle-delay", `${index * 50}ms`);
 
   const claim = makeElement("p", "finding-card__claim", finding.claim);
   if (unknown) {
@@ -164,13 +160,14 @@ export function renderFindingCard(
   article.append(filing, claim);
 
   const details = makeElement("div", "finding-card__details");
-  details.append(
+  const detailsInner = makeElement("div", "finding-card__details-inner");
+  detailsInner.append(
     microLine("WHAT THIS MEANS", copy.means, false),
     microLine("HOW WE CHECKED", copy.checked, true)
   );
 
   if (unknown) {
-    details.append(
+    detailsInner.append(
       makeElement("p", "finding-card__micro", "Silence is not evidence."),
       makeElement("p", "finding-card__micro finding-card__micro--soft", "We attempted the source; nothing came back. The entry is retained, not discarded.")
     );
@@ -183,13 +180,14 @@ export function renderFindingCard(
     );
     const evidence = makeElement("div", "finding-card__evidence");
     evidence.append(evidenceList);
-    details.append(evidence);
+    detailsInner.append(evidence);
   }
 
   const cross = makeElement("p", "finding-card__cross", copy.related);
   const linked = makeElement("p", "finding-card__linked", copy.linkedBy);
   if (copy.hookGenerated) linked.id = "hook-trace-photo-scope";
-  details.append(cross, linked);
+  detailsInner.append(cross, linked);
+  details.append(detailsInner);
   article.append(details);
 
   const toggle = makeElement("button", "finding-card__toggle", "DETAILS");
@@ -204,7 +202,7 @@ export function renderFindingCard(
     const expanded = toggle.getAttribute("aria-expanded") !== "true";
     toggle.setAttribute("aria-expanded", String(expanded));
     article.dataset.expanded = String(expanded);
-    details.hidden = !expanded;
+    article.style.removeProperty("--cascade-step");
   });
 
   const hasBytes = finding.digest.trim().length > 0;
@@ -217,6 +215,7 @@ export function renderFindingCard(
   digest.title = hasBytes ? finding.digest : "NO SOURCE BYTES";
   digest.setAttribute("aria-label", `Copy SHA-256 digest for ${finding.source.name}`);
   const copied = makeElement("span", "finding-card__copied", "COPIED");
+  copied.setAttribute("aria-hidden", "true");
   digest.addEventListener("click", () => {
     if (hasBytes && navigator.clipboard) {
       void navigator.clipboard.writeText(finding.digest).catch(() => undefined);

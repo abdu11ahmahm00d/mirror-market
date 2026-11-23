@@ -140,6 +140,7 @@
 }
 
 .finding-card {
+  --cascade-delay: calc(var(--stagger) * var(--cascade-step, 0));
   position: relative;
   display: flex;
   flex-direction: column;
@@ -153,7 +154,6 @@
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-print);
   animation: finding-card-settle var(--duration-slow) var(--ease-out) both;
-  animation-delay: var(--settle-delay, 0ms);
   transition: box-shadow var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
 }
 
@@ -208,6 +208,10 @@
   cursor: pointer;
 }
 
+.finding-card__toggle:active {
+  transform: translateY(1px);
+}
+
 .finding-card__caret {
   display: inline-block;
   transition: transform var(--duration-fast) var(--ease-out);
@@ -215,6 +219,32 @@
 
 .finding-card[data-expanded="true"] .finding-card__caret {
   transform: rotate(180deg);
+}
+
+.finding-card__details {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--duration-normal) var(--ease-in-out) var(--cascade-delay, 0ms),
+    opacity var(--duration-normal) var(--ease-in-out) var(--cascade-delay, 0ms),
+    visibility 0s linear 0s;
+}
+
+.finding-card[data-expanded="false"] .finding-card__details {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--duration-normal) var(--ease-in-out) var(--cascade-delay, 0ms),
+    opacity var(--duration-normal) var(--ease-in-out) var(--cascade-delay, 0ms),
+    visibility 0s linear calc(var(--cascade-delay, 0ms) + var(--duration-normal));
+}
+
+.finding-card__details-inner {
+  min-height: 0;
+  overflow: hidden;
 }
 
 .finding-card__filing {
@@ -400,6 +430,12 @@
 
 .finding-card__copied {
   visibility: hidden;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out),
+    visibility 0s linear var(--duration-fast);
   color: var(--teal);
   font-family: var(--font-ui);
   font-size: var(--text-meta);
@@ -409,6 +445,12 @@
 
 .finding-card__copied[data-visible="true"] {
   visibility: visible;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out),
+    visibility 0s linear 0s;
 }
 
 .finding-card__linked {
@@ -446,5 +488,12 @@
 @media (prefers-reduced-motion: reduce) {
   .finding-card {
     animation: none;
+  }
+
+  .finding-card__caret,
+  .finding-card__copied,
+  .finding-card__details,
+  .finding-card[data-expanded="false"] .finding-card__details {
+    transition: none;
   }
 }

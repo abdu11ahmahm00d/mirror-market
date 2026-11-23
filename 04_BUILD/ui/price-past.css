@@ -110,6 +110,7 @@
   width: 1px;
   height: var(--space-2);
   background: var(--line);
+  transition: width var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
 }
 
 .price-past__point:hover::before,
@@ -308,6 +309,7 @@
     transform: rotate(0deg);
   }
 
+  .price-past__point::before,
   .price-past__well {
     transition-duration: 0ms;
   }

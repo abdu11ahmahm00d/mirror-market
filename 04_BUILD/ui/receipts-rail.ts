@@ -52,13 +52,14 @@ export function renderReceiptsRail(findings: readonly Finding[], keyBase = 0): H
   expandAll.addEventListener("click", () => {
     const toggles = cards.querySelectorAll<HTMLButtonElement>(".finding-card__toggle");
     const shouldExpand = [...toggles].some((toggle) => toggle.getAttribute("aria-expanded") !== "true");
-    for (const toggle of toggles) {
+    toggles.forEach((toggle, index) => {
       toggle.setAttribute("aria-expanded", String(shouldExpand));
       const card = toggle.closest(".finding-card");
-      if (card instanceof HTMLElement) card.dataset.expanded = String(shouldExpand);
-      const details = card?.querySelector<HTMLElement>(".finding-card__details");
-      if (details) details.hidden = !shouldExpand;
-    }
+      if (card instanceof HTMLElement) {
+        card.dataset.expanded = String(shouldExpand);
+        card.style.setProperty("--cascade-step", String(index));
+      }
+    });
     expandAll.textContent = shouldExpand ? "COLLAPSE ALL" : "EXPAND ALL";
   });
 

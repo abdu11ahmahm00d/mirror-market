@@ -112,7 +112,6 @@ export function renderGhostDom(listingId: string): HTMLElement {
     });
   }
 
-  section.dataset.phase = "revealed";
   section.append(head, renderLegend(), viewport);
   return section;
 }

@@ -106,10 +106,6 @@
   transition: text-decoration-thickness var(--duration-fast) var(--ease-out), border-width var(--duration-fast) var(--ease-out);
 }
 
-.ghost-dom[data-phase="revealed"] .ghost-annotation {
-  opacity: 1;
-}
-
 .ghost-annotation__glyph {
   margin-right: var(--space-1);
 }
