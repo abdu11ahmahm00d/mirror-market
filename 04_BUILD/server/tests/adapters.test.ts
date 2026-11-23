@@ -158,5 +158,5 @@ describe("live adapters", () => {
     if (comparable.receipt.knowledge === KnowledgeState.Known) {
       expect(comparable.receipt.claim).toContain("CURRENT ASK — NOT A SOLD PRICE");
     }
-  }, 30000);
+  }, 60000);
 });
