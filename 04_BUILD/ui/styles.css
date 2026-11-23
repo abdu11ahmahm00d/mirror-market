@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   color-scheme: light;
   --paper: oklch(0.98 0.005 90);
   --paper-sunk: oklch(0.94 0.008 90);
@@ -44,9 +44,11 @@
   --content-default: 1200px;
   --content-wide: 1440px;
   --radius-sm: 4px;
+  --full: 9999px;
   --shadow-sm: 0 1px 2px oklch(0.22 0.015 250 / 0.06);
   --duration-fast: 150ms;
   --duration-normal: 250ms;
+  --duration-slow: 400ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --touch-target: 44px;
 }
@@ -404,3 +406,18 @@ button {
     animation-duration: 0ms;
   }
 }
+
+.analysis-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--space-6);
+  align-items: stretch;
+  margin-top: var(--space-6);
+}
+
+@media (max-width: 1023px) {
+  .analysis-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+

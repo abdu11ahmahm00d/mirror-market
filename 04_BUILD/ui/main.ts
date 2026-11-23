@@ -3,6 +3,8 @@ import { FIXTURES } from "../fixtures";
 import type { ListingSnapshot } from "../signals/photo-reuse";
 import { SIGNALS } from "../signals/registry";
 import { makeElement } from "./dom";
+import { renderGhostDom } from "./ghost-dom";
+import { renderPricePast } from "./price-past";
 import { renderReceiptsRail } from "./receipts-rail";
 
 const ATTENTION_LABEL: Record<KnowledgeState, string> = {
@@ -45,7 +47,9 @@ function renderFixture(
     attention
   );
 
-  section.append(head, scope, renderReceiptsRail(findings));
+  const analysis = makeElement("div", "analysis-grid");
+  analysis.append(renderGhostDom(snapshot.listingId), renderReceiptsRail(findings));
+  section.append(head, scope, analysis);
   return section;
 }
 
@@ -65,6 +69,7 @@ async function main(): Promise<void> {
     const findings = await SIGNALS[0].evaluate(snapshot);
     page.append(renderFixture(snapshot, [findings], index));
   }
+  page.append(renderPricePast());
   app.append(page);
 }
 

@@ -1,4 +1,4 @@
-﻿{
+{
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
@@ -10,5 +10,5 @@
     "types": [],
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["04_BUILD/contracts/evidence.ts", "04_BUILD/tests", "vitest.config.ts"]
+  "include": ["04_BUILD", "vitest.config.ts"]
 }

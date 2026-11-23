@@ -1,0 +1,245 @@
+﻿.ghost-dom {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 480px;
+  padding: var(--space-4);
+  overflow: hidden;
+  background: var(--film);
+  color: var(--film-ink);
+}
+
+.ghost-dom__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.ghost-dom__title,
+.ghost-dom__scope {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  letter-spacing: 0.02em;
+}
+
+.ghost-dom__title {
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.08em;
+}
+
+.ghost-dom__scope {
+  color: var(--film-soft);
+}
+
+.ghost-dom__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--film-soft);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  color: var(--film-soft);
+}
+
+.ghost-dom__legend-item {
+  white-space: nowrap;
+}
+
+.ghost-dom__legend-item--hidden,
+.ghost-dom__legend-item--rewritten {
+  color: var(--film-flag);
+}
+
+.ghost-dom__legend-item--unknown {
+  color: var(--unknown-fill);
+}
+
+.ghost-dom__viewport {
+  flex: 1 1 auto;
+  padding-top: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ghost-dom__empty {
+  margin: var(--space-6) 0;
+  color: var(--film-soft);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+}
+
+.ghost-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--film-soft);
+  font-size: var(--text-base);
+}
+
+.ghost-line__field {
+  flex: 0 0 100%;
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  color: var(--film-soft);
+  letter-spacing: 0.02em;
+}
+
+.ghost-annotation {
+  position: relative;
+  display: inline-block;
+  outline-offset: 2px;
+  cursor: help;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.ghost-dom[data-phase="scanning"] .ghost-annotation {
+  opacity: 0;
+}
+
+.ghost-dom[data-phase="revealed"] .ghost-annotation {
+  opacity: 1;
+}
+
+.ghost-annotation__glyph {
+  margin-right: var(--space-1);
+}
+
+.ghost-annotation__status,
+.ghost-annotation__was {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  letter-spacing: 0.02em;
+}
+
+.ghost-annotation--observed {
+  color: var(--film-soft);
+  text-decoration: underline dotted 1px;
+  text-underline-offset: 3px;
+}
+
+.ghost-annotation--hidden,
+.ghost-annotation--rewritten {
+  color: var(--film-flag);
+}
+
+.ghost-annotation--hidden .ghost-annotation__visible,
+.ghost-annotation--rewritten .ghost-annotation__old {
+  text-decoration: line-through 1px;
+}
+
+.ghost-annotation--rewritten .ghost-annotation__new {
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+}
+
+.ghost-annotation--unknown {
+  padding: 0 var(--space-1);
+  border: 1px dashed var(--unknown-fill);
+  color: var(--unknown-fill);
+}
+
+.ghost-annotation:hover,
+.ghost-annotation:focus-visible {
+  text-decoration-thickness: 2px;
+}
+
+.ghost-annotation--unknown:hover,
+.ghost-annotation--unknown:focus-visible {
+  border-width: 2px;
+}
+
+.ghost-annotation::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--film-ink);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.ghost-annotation:active::after {
+  opacity: 0.08;
+}
+
+.ghost-annotation__tooltip {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + var(--space-1));
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: max-content;
+  max-width: min(280px, 70vw);
+  padding: var(--space-2);
+  border: 1px solid var(--film-soft);
+  background: var(--film);
+  color: var(--film-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  line-height: var(--line-height-mono);
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.ghost-annotation--flip .ghost-annotation__tooltip {
+  left: auto;
+  right: 0;
+}
+
+.ghost-annotation:hover .ghost-annotation__tooltip,
+.ghost-annotation:focus-visible .ghost-annotation__tooltip {
+  visibility: visible;
+  opacity: 1;
+}
+
+.ghost-annotation__tip-source,
+.ghost-annotation__tip-digest,
+.ghost-annotation__tip-truth {
+  white-space: normal;
+}
+
+.ghost-dom__scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 4;
+  height: 1px;
+  background: var(--film-ink);
+  pointer-events: none;
+  animation: ghost-dom-scan var(--duration-slow) var(--ease-out) forwards;
+}
+
+@keyframes ghost-dom-scan {
+  from { top: 0; }
+  to { top: 100%; }
+}
+
+@media (max-width: 767px) {
+  .ghost-dom {
+    min-height: 240px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghost-dom__scan {
+    display: none;
+  }
+
+  .ghost-annotation,
+  .ghost-annotation::after,
+  .ghost-annotation__tooltip {
+    transition-duration: 0ms;
+  }
+}
