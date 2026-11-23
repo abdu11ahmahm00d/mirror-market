@@ -7,9 +7,8 @@ import {
   renderCaseMemo,
   renderChainOfCustody,
   renderDocket,
+  renderFileChip,
   renderFileTab,
-  renderPinnedPhoto,
-  renderRedString,
   renderScopeBand,
   shortDigest,
 } from "./case-board";
@@ -65,21 +64,15 @@ async function renderFixture(
   );
 
   const analysis = makeElement("div", "analysis-grid");
-  const left = makeElement("div", "analysis-grid__left");
-  const notes = makeElement("div", "case-notes");
-  const lead = findings[0];
-  notes.append(
-    renderCaseMemo(),
-    renderPinnedPhoto(lead?.claim, lead?.source.name, lead?.digest ?? ""),
-    renderRedString()
-  );
-  left.append(renderGhostDom(snapshot.listingId), notes);
-  analysis.append(left, renderReceiptsRail(findings, keyBase));
+  const exhibits = makeElement("div", "analysis-grid__left");
+  exhibits.append(renderReceiptsRail(findings, keyBase));
+  const rail = makeElement("div", "analysis-grid__rail");
+  rail.append(renderAdapterTrace(), renderGhostDom(snapshot.listingId), renderCaseMemo());
+  analysis.append(exhibits, rail);
 
   section.append(
     head,
-    renderAdapterTrace(),
-    renderScopeBand(unknowns),
+    renderScopeBand(unknowns, snapshot.listingId, digest),
     analysis,
     renderHandoffCard(findings, index),
     renderChainOfCustody(findings.length, unknowns)
@@ -105,16 +98,30 @@ async function main(): Promise<void> {
   if (!app) return;
 
   const masthead = makeElement("header", "case-head");
-  masthead.append(
-    renderFileTab("NEW INTAKE"),
-    makeElement("span", "case-head__brand", "MIRROR MARKET · EVIDENCE DESK"),
-    makeElement("span", "case-head__note", "NO SIGN-IN · SOURCE ABOVE CLAIM · DIGEST BELOW · NOT A VERDICT"),
+  const mastheadLeft = makeElement("div", "case-head__left");
+  const brandline = makeElement("div", "case-head__brandline");
+  brandline.append(
+    makeElement("h1", "case-head__brand", "MIRROR MARKET"),
+    makeElement("span", "case-head__sub", "EVIDENCE DESK")
+  );
+  mastheadLeft.append(
+    renderFileChip(),
+    brandline,
+    makeElement("p", "case-head__note", "NO SIGN-IN · SOURCE ABOVE CLAIM · DIGEST BELOW · NOT A VERDICT")
+  );
+  const mastheadMeta = makeElement("div", "case-head__meta");
+  const mastheadStamp = makeElement("span", "verdict-stamp verdict-stamp--masthead", "NOT A VERDICT");
+  mastheadStamp.setAttribute("aria-hidden", "true");
+  mastheadMeta.append(
+    mastheadStamp,
     renderDocket([
       "FILED LOCAL 2026-11-23",
       "SOURCE · LIVE PASTE OR LABELLED FIXTURE",
       "FOUR SIGNALS · FOUR ADAPTERS",
-    ])
+    ]),
+    renderFileTab("NEW INTAKE")
   );
+  masthead.append(mastheadLeft, mastheadMeta);
 
   const offline = await renderOfflineFixtures();
   const page = makeElement("main", "page");

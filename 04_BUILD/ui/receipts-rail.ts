@@ -39,6 +39,7 @@ export function renderReceiptsRail(findings: readonly Finding[], keyBase = 0): H
   } else {
     findings.forEach((finding, index) => {
       const item = makeElement("div", "evidence-ledger__item");
+      if (finding.knowledge === KnowledgeState.Unknown) item.classList.add("evidence-ledger__item--unknown");
       item.dataset.signal = finding.source.name;
       item.append(
         makeElement("span", "evidence-ledger__signal", `SIGNAL · ${finding.source.name.toUpperCase()}`),

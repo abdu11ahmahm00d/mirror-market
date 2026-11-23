@@ -128,13 +128,7 @@ export function renderFindingCard(
   article.dataset.knowledge = finding.knowledge;
   article.style.setProperty("--settle-delay", `${index * 50}ms`);
 
-  const tape = makeElement("span", "finding-card__tape");
-  tape.setAttribute("aria-hidden", "true");
-  const pin = makeElement("span", "finding-card__pin");
-  pin.setAttribute("aria-hidden", "true");
-  article.append(tape, pin);
-
-  const claim = makeElement("p", "finding-card__claim", finding.claim.toUpperCase());
+  const claim = makeElement("p", "finding-card__claim", finding.claim);
   if (unknown) {
     article.setAttribute("role", "status");
     article.setAttribute("aria-label", `Unknown: ${finding.source.name}. Silence is not evidence.`);

@@ -6,6 +6,16 @@ export function shortDigest(digest: string): string {
   return `${digest.slice(0, 4)}…${digest.slice(-2)}`;
 }
 
+export function renderFileChip(): HTMLElement {
+  const chip = makeElement("span", "file-chip");
+  chip.append(
+    document.createTextNode("ARCHIVE RECORD "),
+    makeElement("b", "", "/"),
+    document.createTextNode(" OPEN STATUS")
+  );
+  return chip;
+}
+
 export function renderFileTab(title: string): HTMLButtonElement {
   const tab = makeElement("button", "file-tab", `CASE 01 — ${title}`);
   tab.type = "button";
@@ -16,19 +26,41 @@ export function renderDocket(parts: readonly string[]): HTMLParagraphElement {
   return makeElement("p", "docket", parts.join(" · "));
 }
 
-export function renderScopeBand(unknownCount: number): HTMLElement {
+export function renderScopeBand(
+  unknownCount: number,
+  listingId = "CASE RECORD",
+  digest = ""
+): HTMLElement {
   const band = makeElement("div", "scope-band");
   band.setAttribute("role", "note");
-  band.append(
-    makeElement("span", "scope-band__label", "NO KNOWN FLAGS"),
-    makeElement("span", "scope-band__scope", "within the four signals run"),
-    makeElement("span", "scope-band__denial", "NOT A VERDICT · NOT A GUARANTEE"),
+  band.setAttribute("aria-label", "Scope of the analysis");
+
+  const stamp = makeElement("span", "verdict-stamp", "NOT A VERDICT");
+  stamp.setAttribute("aria-hidden", "true");
+
+  const body = makeElement("div", "scope-band__body");
+  const lead = makeElement("p", "scope-band__lead");
+  lead.append(
+    document.createTextNode("NO KNOWN FLAGS "),
+    makeElement("span", "scope-band__scope", "within the four signals run")
+  );
+  body.append(
+    lead,
+    makeElement("p", "scope-band__denial", "NOT A VERDICT · NOT A GUARANTEE"),
     makeElement(
-      "span",
+      "p",
       "scope-band__count",
-      `${unknownCount} UNKNOWN retained on file · silence is not evidence.`
+      `${unknownCount} UNKNOWN retained on file · Silence is not evidence.`
     )
   );
+
+  const docket = makeElement(
+    "p",
+    "scope-band__docket",
+    `CASE 01 · ${listingId.toUpperCase()} · FILED LOCAL 2026-11-23 · sha256:${shortDigest(digest)} · SOURCE ORDER PRESERVED`
+  );
+
+  band.append(stamp, body, docket);
   return band;
 }
 
@@ -70,51 +102,6 @@ export function renderCaseMemo(): HTMLElement {
     makeElement("p", "case-memo__text", "Silence is not evidence.")
   );
   return memo;
-}
-
-export function renderPinnedPhoto(
-  claim: string | undefined,
-  source: string | undefined,
-  digest: string
-): HTMLElement {
-  const figure = makeElement("figure", "case-photo");
-  const frame = makeElement("div", "case-photo__frame");
-  frame.setAttribute("aria-hidden", "true");
-  if (claim) {
-    frame.append(
-      makeElement("span", "case-photo__subject", "◉ CANON EOS R6"),
-      makeElement("span", "case-photo__quote", '"like new"'),
-      makeElement("span", "case-photo__mark", "EXHIBIT PHOTO · SYNTHETIC FIXTURE")
-    );
-  } else {
-    frame.append(makeElement("span", "case-photo__missing", "PHOTO NOT AVAILABLE · UNKNOWN"));
-  }
-  figure.append(
-    frame,
-    makeElement(
-      "figcaption",
-      "case-photo__caption",
-      claim ? `CAPTION · ${claim}.` : "CAPTION · no photo filed for this case."
-    ),
-    makeElement(
-      "p",
-      "case-photo__source",
-      source
-        ? `SOURCE · ${source} · sha256:${shortDigest(digest)}`
-        : "SOURCE · — (no source bytes)"
-    )
-  );
-  return figure;
-}
-
-export function renderRedString(): HTMLElement {
-  const wrap = makeElement("div", "case-string");
-  wrap.setAttribute("aria-hidden", "true");
-  wrap.innerHTML =
-    '<svg viewBox="0 0 240 80" preserveAspectRatio="none" focusable="false"><path d="M8 8 C 72 72, 168 8, 232 72" /></svg>';
-  wrap.append(makeElement("span", "case-string__pin case-string__pin--left", ""));
-  wrap.append(makeElement("span", "case-string__pin case-string__pin--right", ""));
-  return wrap;
 }
 
 export function renderChainOfCustody(exhibits: number, unknowns: number): HTMLElement {

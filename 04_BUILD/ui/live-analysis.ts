@@ -68,7 +68,7 @@ async function renderLiveResult(payload: AnalyzeResponse, sourceLabel: string): 
 
   const head = makeElement("header", "live-result__head");
   head.append(
-    makeElement("p", "live-result__id", "CASE FILE · LIVE ANALYSIS RESULT"),
+    makeElement("p", "live-result__id", "ARCHIVE RECORD · LIVE ANALYSIS RESULT"),
     renderDocket([
       "FILED LOCAL 2026-11-23",
       `SOURCE · ${sourceLabel}`,
@@ -78,15 +78,18 @@ async function renderLiveResult(payload: AnalyzeResponse, sourceLabel: string): 
     ])
   );
 
-  const railHost = makeElement("div", "live-result__rail");
-  railHost.append(renderReceiptsRail(findings, keyBase));
+  const analysis = makeElement("div", "analysis-grid");
+  const exhibits = makeElement("div", "analysis-grid__left");
+  exhibits.append(renderReceiptsRail(findings, keyBase));
+  const rail = makeElement("div", "analysis-grid__rail");
+  rail.append(renderAdapterTrace(payload.trace));
+  analysis.append(exhibits, rail);
   keyBase += findings.length + 1;
 
   section.append(
     head,
-    renderAdapterTrace(payload.trace),
-    renderScopeBand(unknowns),
-    railHost,
+    renderScopeBand(unknowns, payload.snapshot.listingId, digest),
+    analysis,
     renderChainOfCustody(findings.length, unknowns)
   );
   return section;

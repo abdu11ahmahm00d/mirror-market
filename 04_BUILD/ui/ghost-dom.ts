@@ -2,9 +2,6 @@ import "./ghost-dom.css";
 import { makeElement } from "./dom";
 import { TRUTH_GLYPH, truthMapFor, type TruthAnnotation, type TruthKind } from "./truth-map";
 
-const REVEAL_KEY = "mm-ghost-dom-revealed";
-const SCAN_MS = 400;
-
 let instance = 0;
 
 function shortDigest(digest: string): string {
@@ -78,12 +75,6 @@ function renderLegend(): HTMLElement {
   return legend;
 }
 
-function claimScan(): boolean {
-  if (sessionStorage.getItem(REVEAL_KEY) === "true") return false;
-  sessionStorage.setItem(REVEAL_KEY, "true");
-  return true;
-}
-
 export function renderGhostDom(listingId: string): HTMLElement {
   instance += 1;
   const annotations = truthMapFor(listingId);
@@ -121,20 +112,7 @@ export function renderGhostDom(listingId: string): HTMLElement {
     });
   }
 
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const scanning = annotations.length > 0 && claimScan() && !reduced;
-  section.dataset.phase = scanning ? "scanning" : "revealed";
+  section.dataset.phase = "revealed";
   section.append(head, renderLegend(), viewport);
-
-  if (scanning) {
-    const scan = makeElement("div", "ghost-dom__scan");
-    scan.setAttribute("aria-hidden", "true");
-    section.append(scan);
-    window.setTimeout(() => {
-      section.dataset.phase = "revealed";
-      scan.remove();
-    }, SCAN_MS);
-  }
-
   return section;
 }
