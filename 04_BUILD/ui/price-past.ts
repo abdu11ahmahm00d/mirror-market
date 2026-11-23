@@ -3,6 +3,7 @@ import { ConfidenceLevel, KnowledgeState, type Finding } from "../contracts/evid
 import { renderChainOfCustody } from "./case-board";
 import { makeElement } from "./dom";
 import { renderFindingCard } from "./finding-card";
+import { icon } from "./icons";
 import { isArchived, PRICE_PAST_FIXTURE, type ArchivedSnapshot, type TimelinePoint } from "./price-history";
 
 const ARCHIVED_LABEL = "ARCHIVED — NOT CURRENT";
@@ -146,8 +147,8 @@ export function renderPricePast(): HTMLElement {
 
   const stamp = makeElement("h2", "price-past__stamp");
   stamp.id = `${prefix}-stamp`;
-  const stampGlyph = makeElement("span", "price-past__stamp-glyph", "▣");
-  stampGlyph.setAttribute("aria-hidden", "true");
+  const stampGlyph = makeElement("span", "price-past__stamp-glyph");
+  stampGlyph.append(icon("price-past", 24));
   stamp.append(stampGlyph, document.createTextNode(` ${ARCHIVED_LABEL}`));
 
   const scope = makeElement(

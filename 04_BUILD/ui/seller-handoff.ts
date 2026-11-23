@@ -1,6 +1,9 @@
 import "./seller-handoff.css";
 import { KnowledgeState, sha256Digest, type Finding } from "../contracts/evidence";
 import { makeElement } from "./dom";
+import { icon, statusIcon } from "./icons";
+import { beginLoading } from "./loading-gate";
+import { orb } from "./orb";
 
 const PAGE_SIZE = 6;
 const SILENCE = "Silence is not evidence.";
@@ -221,7 +224,8 @@ export function renderHandoffCard(findings: readonly Finding[], fixtureIndex: nu
   preview.setAttribute("aria-busy", "true");
   const preparing = makeElement("p", "seller-handoff__preparing", "PREPARING…");
   const progress = makeElement("div", "seller-handoff__progress");
-  preview.append(preparing, progress);
+  const orbHost = makeElement("div", "seller-handoff__orb");
+  preview.append(orbHost, preparing, progress);
 
   const cards = grouped.map((group, index) =>
     cardPage(group, questions.length, index, grouped.length, fixtureLabel)
@@ -229,22 +233,35 @@ export function renderHandoffCard(findings: readonly Finding[], fixtureIndex: nu
   preview.append(...cards);
 
   const actions = makeElement("div", "seller-handoff__actions");
-  const download = makeElement("button", "handoff-button handoff-button--primary", "DOWNLOAD CARD");
+  const download = makeElement("button", "handoff-button handoff-button--primary");
+  download.append(icon("download", 16), document.createTextNode(" DOWNLOAD CARD"));
   download.type = "button";
   download.disabled = true;
   download.setAttribute("aria-label", "Download seller handoff card");
-  const copy = makeElement("button", "handoff-button", "COPY QUESTIONS");
+  const copy = makeElement("button", "handoff-button");
+  copy.append(icon("copy", 16), document.createTextNode(" COPY QUESTIONS"));
   copy.type = "button";
-  const print = makeElement("button", "handoff-button", "PRINT");
+  const print = makeElement("button", "handoff-button");
+  print.append(icon("print", 16), document.createTextNode(" PRINT"));
   print.type = "button";
-  const retry = makeElement("button", "handoff-button handoff-button--retry", "RETRY");
+  const retry = makeElement("button", "handoff-button handoff-button--retry");
+  retry.append(icon("retry", 16), document.createTextNode(" RETRY"));
   retry.type = "button";
   actions.append(download, copy, print, retry);
 
-  const status = makeElement("p", "seller-handoff__status", "PREPARING…");
+  const status = makeElement("p", "seller-handoff__status");
+  const statusIconHost = makeElement("span", "seller-handoff__status-icon");
+  const statusText = makeElement("span", "seller-handoff__status-text", "PREPARING…");
+  statusIconHost.append(statusIcon("UNKNOWN"));
+  status.append(statusIconHost, statusText);
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
   section.append(title, preview, actions, status);
+
+  function setStatusText(text: string, key: string): void {
+    statusIconHost.replaceChildren(statusIcon(key));
+    statusText.textContent = text;
+  }
 
   function flashStatus(): void {
     status.dataset.flash = "false";
@@ -255,7 +272,17 @@ export function renderHandoffCard(findings: readonly Finding[], fixtureIndex: nu
     }, 150);
   }
 
+  function previewGate(): ReturnType<typeof beginLoading> {
+    return beginLoading(preview, {
+      orb: orb("paper", 64),
+      status: statusText,
+      loadingText: "PREPARING…",
+      mount: (element) => orbHost.append(element),
+    });
+  }
+
   const finalize = async (): Promise<void> => {
+    const gate = previewGate();
     try {
       const source = questions
         .map((question) => `${question.number}|${question.prompt}|${question.why}|${question.source}|${question.digest}`)
@@ -266,15 +293,20 @@ export function renderHandoffCard(findings: readonly Finding[], fixtureIndex: nu
           node.textContent = digest;
         }
       }
-      section.dataset.state = "ready";
-      preview.removeAttribute("aria-busy");
-      preparing.remove();
-      progress.remove();
-      download.disabled = false;
-      status.textContent = READY_STATUS;
+      gate.settle(READY_STATUS, () => {
+        section.dataset.state = "ready";
+        preview.removeAttribute("aria-busy");
+        preparing.remove();
+        progress.remove();
+        download.disabled = false;
+        setStatusText(READY_STATUS, "OK");
+      });
     } catch {
-      section.dataset.state = "error";
-      status.textContent = "DOCUMENT COULD NOT BE GENERATED. RETRY.";
+      const errorText = "DOCUMENT COULD NOT BE GENERATED. RETRY.";
+      gate.settle(errorText, () => {
+        section.dataset.state = "error";
+        setStatusText(errorText, "ERROR");
+      });
     }
   };
 
@@ -284,6 +316,7 @@ export function renderHandoffCard(findings: readonly Finding[], fixtureIndex: nu
   });
 
   download.addEventListener("click", () => {
+    const gate = previewGate();
     const html = standaloneHtml(cards, fixtureLabel);
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -292,18 +325,27 @@ export function renderHandoffCard(findings: readonly Finding[], fixtureIndex: nu
     anchor.download = `mirror-market-fixture-${String(fixtureIndex + 1).padStart(2, "0")}-handoff.html`;
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    gate.settle(READY_STATUS);
   });
 
   copy.addEventListener("click", () => {
+    const gate = beginLoading(copy, {
+      orb: orb("paper", 40),
+      status: statusText,
+      loadingText: "COPYING…",
+      mount: (element) => copy.prepend(element),
+    });
     const text = questions
       .map((question) => `${question.number}  ${question.prompt}\nWHY · ${question.why}\nEXHIBIT · ${question.number} ${question.exhibit} · METHOD · ${question.method}\nSOURCE · ${question.source}  ${digestText(question)}`)
       .join("\n\n");
     if (navigator.clipboard) void navigator.clipboard.writeText(text).catch(() => undefined);
-    flashStatus();
-    status.textContent = "QUESTIONS COPIED";
-    window.setTimeout(() => {
-      if (section.dataset.state === "ready") status.textContent = READY_STATUS;
-    }, 250);
+    gate.settle("QUESTIONS COPIED", () => {
+      flashStatus();
+      setStatusText("QUESTIONS COPIED", "OK");
+      window.setTimeout(() => {
+        if (section.dataset.state === "ready") setStatusText(READY_STATUS, "OK");
+      }, 250);
+    });
   });
 
   print.addEventListener("click", () => {

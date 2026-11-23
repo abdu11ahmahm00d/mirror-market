@@ -1,0 +1,116 @@
+.ui-icon {
+  display: inline-block;
+  vertical-align: middle;
+  flex: none;
+  line-height: 0;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.file-chip .ui-icon {
+  margin-right: var(--space-1);
+}
+
+.mode-switch__button .ui-icon {
+  margin-right: var(--space-1);
+}
+
+.paste-form__submit .ui-icon {
+  margin-left: var(--space-2);
+}
+
+.paste-form__submit:hover:not(:disabled) .ui-icon--analyze {
+  transform: translateX(2px);
+}
+
+.file-chip:hover .ui-icon--chip,
+.handoff-button:hover .ui-icon--download,
+.handoff-button:hover .ui-icon--copy,
+.handoff-button:hover .ui-icon--print,
+.handoff-button:hover .ui-icon--retry,
+.ledger-button:hover .ui-icon--caret,
+.ledger-button:hover .ui-icon--copy-all,
+.ledger-button:hover .ui-icon--copy,
+.evidence-ledger__title .ui-icon--ledger,
+.case-memo__head .ui-icon--memo,
+.case-head__brandline .ui-icon--brand {
+  transform: translateY(-2px);
+}
+
+.handoff-button:hover .ui-icon--download {
+  transform: translateY(2px);
+}
+
+.handoff-button:hover .ui-icon--retry {
+  transform: rotate(8deg);
+}
+
+.finding-card__toggle .ui-icon--caret,
+.ledger-button .ui-icon--caret {
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.finding-card[data-expanded="true"] .finding-card__toggle .ui-icon--caret,
+.ledger-button[data-expanded="true"] .ui-icon--caret {
+  transform: rotate(180deg);
+}
+
+.finding-card__glyph .ui-icon path {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: icon-draw var(--duration-slow) var(--ease-out) forwards;
+  animation-delay: var(--cascade-delay, 0ms);
+}
+
+.finding-card__glyph:hover .ui-icon {
+  transform: translateY(-1px);
+}
+
+@keyframes icon-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.status-line .ui-icon,
+.seller-handoff__status .ui-icon,
+.evidence-ledger__status .ui-icon,
+.adapter-trace__status .ui-icon {
+  margin-right: var(--space-1);
+  animation: icon-status-pop var(--duration-fast) var(--ease-out);
+}
+
+@keyframes icon-status-pop {
+  from {
+    scale: 0.96;
+  }
+  to {
+    scale: 1;
+  }
+}
+
+.price-past__stamp .ui-icon {
+  margin-right: var(--space-2);
+}
+
+.price-past__point:hover .ui-icon--price-past,
+.price-past__point:focus-visible .ui-icon--price-past {
+  transform: rotate(8deg);
+}
+
+.ghost-dom__head .ui-icon--ghost-dom {
+  margin-right: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-icon,
+  .finding-card__glyph .ui-icon path,
+  .status-line .ui-icon,
+  .seller-handoff__status .ui-icon,
+  .evidence-ledger__status .ui-icon,
+  .adapter-trace__status .ui-icon {
+    animation: none !important;
+    transform: none !important;
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}

@@ -1,5 +1,6 @@
 import "./case-board.css";
 import { makeElement } from "./dom";
+import { icon } from "./icons";
 
 export function shortDigest(digest: string): string {
   if (digest.trim().length === 0) return "— (no source bytes)";
@@ -9,6 +10,7 @@ export function shortDigest(digest: string): string {
 export function renderFileChip(): HTMLElement {
   const chip = makeElement("span", "file-chip");
   chip.append(
+    icon("chip"),
     document.createTextNode("ARCHIVE RECORD "),
     makeElement("b", "", "/"),
     document.createTextNode(" OPEN STATUS")
@@ -67,7 +69,9 @@ export function renderScopeBand(
 export function renderIntakeMemo(): HTMLElement {
   const memo = makeElement("aside", "case-memo case-memo--intake");
   memo.setAttribute("role", "note");
-  memo.append(makeElement("p", "case-memo__head", "WHAT GETS FILED"));
+  const intakeHead = makeElement("p", "case-memo__head");
+  intakeHead.append(icon("memo"), document.createTextNode(" WHAT GETS FILED"));
+  memo.append(intakeHead);
   const list = makeElement("ol", "case-memo__list");
   const rows: readonly (readonly [string, string])[] = [
     ["01", "EXHIBITS 01–04 — photo-reuse, seller account age, pressure language and the hook-generated photo-scope signal."],
@@ -87,8 +91,10 @@ export function renderIntakeMemo(): HTMLElement {
 export function renderCaseMemo(): HTMLElement {
   const memo = makeElement("aside", "case-memo");
   memo.setAttribute("role", "note");
+  const memoHead = makeElement("p", "case-memo__head");
+  memoHead.append(icon("memo"), document.createTextNode(" CASE MEMO"));
   memo.append(
-    makeElement("p", "case-memo__head", "CASE MEMO"),
+    memoHead,
     makeElement(
       "p",
       "case-memo__text",
@@ -106,12 +112,15 @@ export function renderCaseMemo(): HTMLElement {
 
 export function renderChainOfCustody(exhibits: number, unknowns: number): HTMLElement {
   const footer = makeElement("footer", "chain-footer");
+  const chainLine = makeElement("p", "");
+  chainLine.append(
+    icon("brand"),
+    document.createTextNode(
+      ` CHAIN OF CUSTODY · ${exhibits} exhibits · ${unknowns} unknown · every source filed above its claim · every digest filed below`
+    )
+  );
   footer.append(
-    makeElement(
-      "p",
-      "",
-      `CHAIN OF CUSTODY · ${exhibits} exhibits · ${unknowns} unknown · every source filed above its claim · every digest filed below`
-    ),
+    chainLine,
     makeElement(
       "p",
       "",

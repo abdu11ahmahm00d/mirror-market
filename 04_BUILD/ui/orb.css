@@ -1,0 +1,117 @@
+.fluid-orb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  vertical-align: middle;
+  line-height: 0;
+}
+
+.fluid-orb svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fluid-orb--40 { width: 40px; height: 40px; }
+.fluid-orb--48 { width: 48px; height: 48px; }
+.fluid-orb--64 { width: 64px; height: 64px; }
+
+.fluid-orb--field {
+  --orb-base: var(--field-raised);
+  --orb-core: var(--field-ink);
+  --orb-ring: var(--field-soft);
+}
+
+.fluid-orb--paper {
+  --orb-base: var(--paper-sunk);
+  --orb-core: var(--ink);
+  --orb-ring: var(--ink-soft);
+}
+
+.fluid-orb .orb-base { fill: var(--orb-base); }
+.fluid-orb .orb-core { fill: var(--orb-core); }
+.fluid-orb .orb-stop-a { stop-color: var(--vermilion); }
+.fluid-orb .orb-stop-b { stop-color: var(--ochre); }
+.fluid-orb .orb-stop-c { stop-color: var(--teal); }
+.fluid-orb .orb-stop-d { stop-color: var(--plum); }
+
+.fluid-orb .orb-ring {
+  fill: none;
+  stroke: var(--orb-ring);
+  stroke-width: 1.5;
+  stroke-dasharray: 7 6;
+  animation: orb-dash calc(var(--duration-slow) * 6) linear infinite;
+}
+
+.fluid-orb .orb-flow-a,
+.fluid-orb .orb-flow-b {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+}
+
+.fluid-orb .orb-flow-a {
+  animation: orb-spin-a calc(var(--duration-slow) * 8) linear infinite;
+}
+
+.fluid-orb .orb-flow-b {
+  animation: orb-spin-b calc(var(--duration-slow) * 12) linear infinite;
+}
+
+.fluid-orb .orb-blob {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orb-blob-scale calc(var(--duration-slow) * 6) var(--ease-in-out) infinite;
+}
+
+.fluid-orb[data-phase="enter"] {
+  transform-origin: var(--origin-x, 50%) var(--origin-y, 50%);
+  animation: orb-enter var(--duration-normal) var(--ease-out) both;
+}
+
+.fluid-orb[data-exit="true"] {
+  animation: orb-exit var(--duration-fast) var(--ease-out) forwards;
+}
+
+@keyframes orb-spin-a {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes orb-spin-b {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes orb-blob-scale {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+@keyframes orb-dash {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -26; }
+}
+
+@keyframes orb-enter {
+  from { opacity: 0; scale: 0.96; }
+  to { opacity: 1; scale: 1; }
+}
+
+@keyframes orb-exit {
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fluid-orb,
+  .fluid-orb .orb-flow-a,
+  .fluid-orb .orb-flow-b,
+  .fluid-orb .orb-blob,
+  .fluid-orb .orb-ring {
+    animation: none !important;
+  }
+
+  .fluid-orb .orb-ring {
+    stroke-dashoffset: 0;
+  }
+}

@@ -23,8 +23,18 @@
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
-.seller-handoff[data-state="generating"] .seller-handoff__preview {
+.seller-handoff[data-state="generating"] .seller-handoff__preview .handoff-card {
   opacity: 0.5;
+}
+
+.seller-handoff__orb {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
 }
 
 .seller-handoff__preparing {
@@ -286,6 +296,16 @@
   color: var(--field-ink);
   text-align: center;
   transform-origin: var(--origin-x, 50%) var(--origin-y, 0%);
+}
+
+.seller-handoff__status-icon {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-right: var(--space-2);
+}
+
+.handoff-button .ui-icon {
+  margin-right: var(--space-2);
 }
 
 .seller-handoff__status[data-flash="true"] {

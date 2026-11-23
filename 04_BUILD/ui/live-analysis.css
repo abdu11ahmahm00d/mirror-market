@@ -190,6 +190,24 @@
   color: var(--field-soft);
 }
 
+.status-line__icon {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-right: var(--space-2);
+}
+
+.status-line .fluid-orb {
+  margin-right: var(--space-2);
+}
+
+.mode-switch__label {
+  vertical-align: middle;
+}
+
+.mode-switch__button .fluid-orb {
+  margin-right: var(--space-2);
+}
+
 .status-line[data-state="loading"]::after {
   content: "";
   position: absolute;

@@ -1,6 +1,19 @@
 import { KnowledgeState, type Finding } from "../contracts/evidence";
 import { makeElement } from "./dom";
 import { renderFindingCard } from "./finding-card";
+import { icon } from "./icons";
+import { beginLoading } from "./loading-gate";
+import { orb } from "./orb";
+
+function skeletonCard(): HTMLElement {
+  const card = makeElement("div", "evidence-ledger__skeleton");
+  card.append(
+    makeElement("span", "evidence-ledger__skeleton-line"),
+    makeElement("span", "evidence-ledger__skeleton-line evidence-ledger__skeleton-line--wide"),
+    makeElement("span", "evidence-ledger__skeleton-line")
+  );
+  return card;
+}
 
 function countLabel(total: number, unknowns: number): string {
   const known = total - unknowns;
@@ -16,23 +29,32 @@ export function renderReceiptsRail(findings: readonly Finding[], keyBase = 0): H
 
   const head = makeElement("div", "evidence-ledger__head");
   head.setAttribute("aria-live", "polite");
+  const title = makeElement("span", "evidence-ledger__title");
+  title.append(icon("ledger", 24), document.createTextNode(" EVIDENCE LEDGER"));
   head.append(
-    makeElement("span", "evidence-ledger__title", "EVIDENCE LEDGER"),
+    title,
     makeElement("span", "evidence-ledger__count", countLabel(findings.length, unknowns)),
     makeElement("span", "sr-only", `${findings.length} exhibits, ${unknowns} unknown`)
   );
 
-  const status = makeElement("p", "evidence-ledger__status", "");
+  const status = makeElement("p", "evidence-ledger__status");
+  const statusText = makeElement("span", "evidence-ledger__status-text");
+  status.append(statusText);
+  status.setAttribute("aria-live", "polite");
   const actions = makeElement("div", "evidence-ledger__actions");
-  const expandAll = makeElement("button", "ledger-button", "EXPAND ALL");
+  const expandAll = makeElement("button", "ledger-button");
+  const expandLabel = makeElement("span", "", " EXPAND ALL");
+  expandAll.append(icon("caret", 16, 1.5, "ledger-button__caret"), expandLabel);
   expandAll.type = "button";
-  const copyAll = makeElement("button", "ledger-button", "COPY ALL DIGESTS");
+  const copyAll = makeElement("button", "ledger-button");
+  copyAll.append(icon("copy-all", 16), document.createTextNode(" COPY ALL DIGESTS"));
   copyAll.type = "button";
   actions.append(expandAll, copyAll);
 
   const cards = makeElement("div", "evidence-ledger__cards");
+  const items: HTMLElement[] = [];
   if (findings.length === 0) {
-    cards.append(
+    items.push(
       makeElement("p", "evidence-ledger__empty", "NO RECEIPTS IN SCOPE."),
       makeElement("p", "evidence-ledger__hint", "FILE A FIXTURE OR RUN A LIVE ANALYSIS TO POPULATE THIS LEDGER.")
     );
@@ -45,9 +67,26 @@ export function renderReceiptsRail(findings: readonly Finding[], keyBase = 0): H
         makeElement("span", "evidence-ledger__signal", `SIGNAL · ${finding.source.name.toUpperCase()}`),
         renderFindingCard(finding, keyBase + index, index + 1)
       );
-      cards.append(item);
+      items.push(item);
     });
   }
+  cards.append(skeletonCard(), skeletonCard(), skeletonCard());
+  cards.append(...items);
+  const buildGate = beginLoading(rail, {
+    orb: orb("paper", 48),
+    status: statusText,
+    loadingText: "BUILDING RECEIPTS…",
+    mount: (element) => {
+      status.prepend(element);
+      status.dataset.loading = "true";
+    },
+  });
+  buildGate.settle("", () => {
+    status.dataset.loading = "false";
+    for (const skeleton of cards.querySelectorAll<HTMLElement>(".evidence-ledger__skeleton")) {
+      skeleton.remove();
+    }
+  });
 
   expandAll.addEventListener("click", () => {
     const toggles = cards.querySelectorAll<HTMLButtonElement>(".finding-card__toggle");
@@ -60,22 +99,30 @@ export function renderReceiptsRail(findings: readonly Finding[], keyBase = 0): H
         card.style.setProperty("--cascade-step", String(index));
       }
     });
-    expandAll.textContent = shouldExpand ? "COLLAPSE ALL" : "EXPAND ALL";
+    expandLabel.textContent = shouldExpand ? " COLLAPSE ALL" : " EXPAND ALL";
+    expandAll.dataset.expanded = String(shouldExpand);
   });
 
   copyAll.addEventListener("click", () => {
     const digests = [...cards.querySelectorAll<HTMLElement>(".finding-card__digest")].map(
       (button) => button.title === "NO SOURCE BYTES" ? "sha256: — (no source bytes)" : `sha256:${button.title}`
     );
+    const gate = beginLoading(copyAll, {
+      orb: orb("paper", 40),
+      status: statusText,
+      loadingText: "COPYING…",
+      mount: (element) => copyAll.prepend(element),
+    });
     if (navigator.clipboard && digests.length > 0) {
       void navigator.clipboard.writeText(digests.join("\n")).catch(() => undefined);
     }
-    status.textContent = `DIGESTS COPIED (${digests.length})`;
-    status.dataset.flash = "true";
-    window.setTimeout(() => {
-      status.textContent = "";
-      status.dataset.flash = "false";
-    }, 250);
+    gate.settle(`DIGESTS COPIED (${digests.length})`, () => {
+      status.dataset.flash = "true";
+      window.setTimeout(() => {
+        statusText.textContent = "";
+        status.dataset.flash = "false";
+      }, 250);
+    });
   });
 
   rail.append(head, actions, status, cards);

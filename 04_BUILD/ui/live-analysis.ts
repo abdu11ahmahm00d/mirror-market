@@ -10,6 +10,9 @@ import {
   shortDigest,
 } from "./case-board";
 import { makeElement } from "./dom";
+import { icon, statusIcon } from "./icons";
+import { beginLoading } from "./loading-gate";
+import { orb } from "./orb";
 import { renderReceiptsRail } from "./receipts-rail";
 
 type Mode = "live" | "offline";
@@ -119,9 +122,19 @@ async function errorDetail(response: Response): Promise<string> {
   return `The analysis endpoint returned HTTP ${response.status}. No adapter bytes were retained for this case, so nothing beyond that status is filed.`;
 }
 
+function statusKey(state: StatusState): string {
+  if (state === "ready") return "OK";
+  if (state === "error") return "ERROR";
+  if (state === "loading") return "UNKNOWN";
+  return "RESERVED";
+}
+
 function setStatus(host: HTMLElement, state: StatusState, text: string): void {
   host.dataset.state = state;
-  host.textContent = text;
+  const iconHost = host.querySelector<HTMLElement>(".status-line__icon");
+  const textHost = host.querySelector<HTMLElement>(".status-line__text");
+  if (iconHost) iconHost.replaceChildren(statusIcon(statusKey(state)));
+  if (textHost) textHost.textContent = text;
 }
 
 export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElement {
@@ -131,8 +144,16 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
   const modeSwitch = makeElement("div", "mode-switch");
   modeSwitch.setAttribute("role", "group");
   modeSwitch.setAttribute("aria-label", "Analysis mode");
-  const liveButton = makeElement("button", "mode-switch__button", "LIVE API");
-  const offlineButton = makeElement("button", "mode-switch__button", "OFFLINE FIXTURES");
+  const liveButton = makeElement("button", "mode-switch__button");
+  const offlineButton = makeElement("button", "mode-switch__button");
+  const liveLabel = makeElement("span", "mode-switch__label", "LIVE API");
+  const offlineLabel = makeElement("span", "mode-switch__label", "OFFLINE FIXTURES");
+  liveLabel.setAttribute("aria-live", "polite");
+  offlineLabel.setAttribute("aria-live", "polite");
+  const liveIcon = icon("mode-live", 16, 2, "mode-switch__icon");
+  const offlineIcon = icon("mode-offline", 16, 1.5, "mode-switch__icon");
+  liveButton.append(liveIcon, liveLabel);
+  offlineButton.append(offlineIcon, offlineLabel);
   liveButton.type = "button";
   offlineButton.type = "button";
   liveButton.setAttribute("aria-pressed", "true");
@@ -177,10 +198,15 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
   sourceInput.maxLength = 120;
   sourceInput.placeholder = "Where this text came from";
 
-  const submit = makeElement("button", "paste-form__submit", "FILE THIS LISTING");
+  const submit = makeElement("button", "paste-form__submit");
+  submit.append(icon("analyze", 24, 2), document.createTextNode(" FILE THIS LISTING"));
   submit.type = "submit";
 
-  const status = makeElement("p", "status-line", "READY · NO ANALYSIS REQUESTED · FOUR SIGNALS STAND BY");
+  const status = makeElement("p", "status-line");
+  const statusIconHost = makeElement("span", "status-line__icon");
+  const statusText = makeElement("span", "status-line__text", "READY · NO ANALYSIS REQUESTED · FOUR SIGNALS STAND BY");
+  statusIconHost.append(statusIcon("RESERVED"));
+  status.append(statusIconHost, statusText);
   status.id = "paste-status";
   status.dataset.state = "idle";
   status.setAttribute("aria-live", "polite");
@@ -218,9 +244,16 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
     }
 
     const label = sourceInput.value.trim();
+    const loadingText = "ANALYZING · PLEASE WAIT · ADAPTER TRACE WILL BE FILED";
     submit.disabled = true;
     results.replaceChildren();
-    setStatus(status, "loading", "ANALYZING · PLEASE WAIT · ADAPTER TRACE WILL BE FILED");
+    setStatus(status, "loading", loadingText);
+    const gate = beginLoading(status, {
+      orb: orb("field", 48),
+      status: statusText,
+      loadingText,
+      mount: (element) => status.prepend(element),
+    });
     try {
       const response = await fetch(ENDPOINT, {
         method: "POST",
@@ -229,16 +262,22 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
       });
       if (!response.ok) throw new Error(await errorDetail(response));
       const payload = (await response.json()) as AnalyzeResponse;
-      results.replaceChildren(
-        await renderLiveResult(payload, label.length > 0 ? label : "PASTED LISTING TEXT")
-      );
-      setStatus(status, "ready", "ANALYSIS FILED · NOT A VERDICT · UNKNOWN REMAINS FIRST-CLASS");
+      const result = await renderLiveResult(payload, label.length > 0 ? label : "PASTED LISTING TEXT");
+      const readyText = "ANALYSIS FILED · NOT A VERDICT · UNKNOWN REMAINS FIRST-CLASS";
+      gate.settle(readyText, () => {
+        results.replaceChildren(result);
+        setStatus(status, "ready", readyText);
+        submit.disabled = false;
+      });
     } catch (error) {
       const detail = error instanceof Error ? error.message : "The request failed before any adapter was called.";
-      results.replaceChildren(renderError("ANALYSIS UNAVAILABLE", detail));
-      setStatus(status, "error", "ANALYSIS FAILED · NO FINDINGS TO SHOW · ENTRY RETAINED");
-    } finally {
-      submit.disabled = false;
+      const errorBox = renderError("ANALYSIS UNAVAILABLE", detail);
+      const errorText = "ANALYSIS FAILED · NO FINDINGS TO SHOW · ENTRY RETAINED";
+      gate.settle(errorText, () => {
+        results.replaceChildren(errorBox);
+        setStatus(status, "error", errorText);
+        submit.disabled = false;
+      });
     }
   }
 
@@ -248,6 +287,8 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
     root.dataset.mode = mode;
     liveButton.setAttribute("aria-pressed", String(live));
     offlineButton.setAttribute("aria-pressed", String(!live));
+    liveIcon.setAttribute("stroke-width", live ? "2" : "1.5");
+    offlineIcon.setAttribute("stroke-width", live ? "1.5" : "2");
     livePane.hidden = !live;
     offlinePane.hidden = live;
     if (!live && !offlineBuilt) {
@@ -256,8 +297,24 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
     }
   }
 
-  liveButton.addEventListener("click", () => setMode("live"));
-  offlineButton.addEventListener("click", () => setMode("offline"));
+  function switchMode(mode: Mode): void {
+    setMode(mode);
+    const live = mode === "live";
+    const button = live ? liveButton : offlineButton;
+    const label = live ? liveLabel : offlineLabel;
+    const original = live ? "LIVE API" : "OFFLINE FIXTURES";
+    const loadingText = live ? "SWITCHING TO LIVE API…" : "SWITCHING TO OFFLINE FIXTURES…";
+    const gate = beginLoading(button, {
+      orb: orb("field", 40),
+      status: label,
+      loadingText,
+      mount: (element) => button.prepend(element),
+    });
+    gate.settle(original);
+  }
+
+  liveButton.addEventListener("click", () => switchMode("live"));
+  offlineButton.addEventListener("click", () => switchMode("offline"));
 
   const actions = makeElement("div", "paste-form__actions");
   actions.append(submit);

@@ -1,5 +1,6 @@
 import "./ghost-dom.css";
 import { makeElement } from "./dom";
+import { icon } from "./icons";
 import { TRUTH_GLYPH, truthMapFor, type TruthAnnotation, type TruthKind } from "./truth-map";
 
 let instance = 0;
@@ -84,8 +85,10 @@ export function renderGhostDom(listingId: string): HTMLElement {
   section.tabIndex = 0;
 
   const head = makeElement("div", "ghost-dom__head");
+  const title = makeElement("span", "ghost-dom__title");
+  title.append(icon("ghost-dom", 16), document.createTextNode(" GHOST DOM — DOM → TRUTH MAP"));
   head.append(
-    makeElement("span", "ghost-dom__title", "GHOST DOM — DOM → TRUTH MAP"),
+    title,
     makeElement("span", "ghost-dom__scope", `FIXTURE · ${listingId}`)
   );
 

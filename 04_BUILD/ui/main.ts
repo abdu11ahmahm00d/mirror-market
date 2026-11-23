@@ -13,6 +13,7 @@ import {
   shortDigest,
 } from "./case-board";
 import { makeElement } from "./dom";
+import { icon } from "./icons";
 import { installUniversalPress } from "./origin-motion";
 import { renderGhostDom } from "./ghost-dom";
 import { renderAnalysisDeck } from "./live-analysis";
@@ -104,6 +105,7 @@ async function main(): Promise<void> {
   const mastheadLeft = makeElement("div", "case-head__left");
   const brandline = makeElement("div", "case-head__brandline");
   brandline.append(
+    icon("brand", 32),
     makeElement("h1", "case-head__brand", "MIRROR MARKET"),
     makeElement("span", "case-head__sub", "EVIDENCE DESK")
   );
@@ -116,6 +118,7 @@ async function main(): Promise<void> {
   const mastheadStamp = makeElement("span", "verdict-stamp verdict-stamp--masthead", "NOT A VERDICT");
   mastheadStamp.setAttribute("aria-hidden", "true");
   mastheadMeta.append(
+    icon("brand"),
     mastheadStamp,
     renderDocket([
       "FILED LOCAL 2026-11-23",

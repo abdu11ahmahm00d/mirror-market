@@ -1,5 +1,6 @@
 import "./adapter-trace.css";
 import { makeElement } from "./dom";
+import { statusIcon } from "./icons";
 
 export interface TraceRowData {
   readonly adapter: string;
@@ -70,7 +71,8 @@ function traceRow(spec: AdapterSpec, data: TraceRowData | undefined, hasRun: boo
   row.dataset.status = status;
 
   const name = makeElement("span", "adapter-trace__name", spec.adapter);
-  const label = makeElement("span", "adapter-trace__status", status);
+  const label = makeElement("span", "adapter-trace__status");
+  label.append(statusIcon(status, 16), document.createTextNode(` ${status}`));
   const detail = makeElement("details", "adapter-trace__detail");
   const summary = makeElement("summary", "adapter-trace__summary", "TRACE DETAIL");
   const body = makeElement("p", "adapter-trace__detail-body", detailFor(status, data));

@@ -1,6 +1,9 @@
 import "./exhibits.css";
 import { KnowledgeState, type Finding } from "../contracts/evidence";
 import { makeElement } from "./dom";
+import { icon, SIGNAL_ICON } from "./icons";
+import { beginLoading } from "./loading-gate";
+import { orb } from "./orb";
 
 const STAMP_LABEL: Record<KnowledgeState, string> = {
   [KnowledgeState.Known]: "OBSERVED",
@@ -93,15 +96,12 @@ function evidenceRow(field: string, value: string): HTMLDivElement {
   return row;
 }
 
-function stampFor(state: KnowledgeState): HTMLSpanElement {
+function stampFor(state: KnowledgeState, sourceName: string): HTMLSpanElement {
   const stamp = makeElement("span", "finding-card__stamp");
   stamp.append(makeElement("span", "sr-only", "Status: "));
-  if (state === KnowledgeState.Unknown) {
-    const glyph = makeElement("span", "finding-card__glyph", "△");
-    glyph.setAttribute("aria-hidden", "true");
-    stamp.append(glyph);
-  }
-  stamp.append(document.createTextNode(STAMP_LABEL[state]));
+  const glyph = makeElement("span", "finding-card__glyph");
+  glyph.append(state === KnowledgeState.Unknown ? icon("unknown", 16) : icon(SIGNAL_ICON[sourceName] ?? "status-ok", 16));
+  stamp.append(glyph, document.createTextNode(STAMP_LABEL[state]));
   return stamp;
 }
 
@@ -140,7 +140,7 @@ export function renderFindingCard(
       "finding-card__id",
       `EXHIBIT ${String(ordinal).padStart(2, "0")} · ${copy.title} · ${copy.discipline} · ${ordinal} OF ${total}`
     ),
-    stampFor(finding.knowledge)
+    stampFor(finding.knowledge, finding.source.name)
   );
   article.append(top);
 
@@ -193,8 +193,7 @@ export function renderFindingCard(
   const toggle = makeElement("button", "finding-card__toggle", "DETAILS");
   toggle.type = "button";
   toggle.setAttribute("aria-expanded", "true");
-  const caret = makeElement("span", "finding-card__caret", "▾");
-  caret.setAttribute("aria-hidden", "true");
+  const caret = icon("caret", 16, 1.5, "finding-card__caret");
   toggle.append(" ", caret);
   top.append(toggle);
   article.dataset.expanded = "true";
@@ -206,25 +205,18 @@ export function renderFindingCard(
   });
 
   const hasBytes = finding.digest.trim().length > 0;
-  const digest = makeElement(
-    "button",
-    "finding-card__digest",
-    hasBytes ? `sha256:${finding.digest}` : "sha256: — (no source bytes)"
+  const digest = makeElement("button", "finding-card__digest");
+  digest.append(
+    icon("copy", 16),
+    document.createTextNode(hasBytes ? `sha256:${finding.digest}` : "sha256: — (no source bytes)")
   );
   digest.type = "button";
   digest.title = hasBytes ? finding.digest : "NO SOURCE BYTES";
   digest.setAttribute("aria-label", `Copy SHA-256 digest for ${finding.source.name}`);
   const copied = makeElement("span", "finding-card__copied", "COPIED");
   copied.setAttribute("aria-hidden", "true");
-  digest.addEventListener("click", () => {
-    if (hasBytes && navigator.clipboard) {
-      void navigator.clipboard.writeText(finding.digest).catch(() => undefined);
-    }
-    copied.dataset.visible = "true";
-    window.setTimeout(() => {
-      copied.dataset.visible = "false";
-    }, 250);
-  });
+  const live = makeElement("span", "sr-only");
+  live.setAttribute("aria-live", "polite");
 
   const digestLine = makeElement("div", "finding-card__digest-line");
   const digestMeta = makeElement(
@@ -232,7 +224,48 @@ export function renderFindingCard(
     "finding-card__digest-meta",
     unknown ? `evidence record · 2026-11-23 · ${shortDigest(finding.digest)}` : "source checked · 2026-11-23"
   );
-  digestLine.append(digest, digestMeta, copied);
+  digestLine.append(digest, digestMeta, copied, live);
   article.append(makeElement("hr", "finding-card__rule"), digestLine);
+
+  digest.addEventListener("click", () => {
+    const gate = beginLoading(digestLine, {
+      orb: orb("paper", 40),
+      status: live,
+      loadingText: "COPYING…",
+      mount: (element) => digestLine.prepend(element),
+    });
+    if (hasBytes && navigator.clipboard) {
+      void navigator.clipboard.writeText(finding.digest).catch(() => undefined);
+    }
+    gate.settle("COPIED", () => {
+      copied.dataset.visible = "true";
+      window.setTimeout(() => {
+        copied.dataset.visible = "false";
+      }, 250);
+    });
+  });
+
+  if (unknown) {
+    const checking = makeElement("div", "finding-card__checking");
+    const checkingText = makeElement("p", "finding-card__checking-text", "CHECKING SOURCE…");
+    const checkingLive = makeElement("p", "sr-only");
+    const checkingOrb = orb("paper", 40);
+    checkingLive.setAttribute("aria-live", "polite");
+    checking.append(checkingOrb, checkingText);
+    article.append(checking, checkingLive);
+    const gate = beginLoading(article, {
+      orb: checkingOrb,
+      status: checkingLive,
+      loadingText: "CHECKING SOURCE…",
+      mount: () => {
+        article.dataset.checking = "true";
+      },
+    });
+    gate.settle("UNKNOWN · SOURCE CHECK COMPLETE", () => {
+      article.dataset.checking = "false";
+      checking.remove();
+    });
+  }
+
   return article;
 }
