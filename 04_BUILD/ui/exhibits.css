@@ -440,3 +440,11 @@
     animation: none;
   }
 }
+
+@media (min-width: 1600px) {
+  .evidence-ledger__cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+}
