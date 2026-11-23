@@ -149,7 +149,7 @@ describe("photo-reuse properties", () => {
 
 describe("photo-reuse fixtures", () => {
   it("registry exposes the typed photo-reuse signal", () => {
-    expect(SIGNALS.map((signal) => signal.id)).toEqual(["photo-reuse"]);
+    expect(SIGNALS.map((signal) => signal.id)).toEqual(["photo-reuse", "seller-account-age", "pressure-language"]);
     expect(SIGNALS[0].evaluate).toBe(evaluatePhotoReuse);
   });
 

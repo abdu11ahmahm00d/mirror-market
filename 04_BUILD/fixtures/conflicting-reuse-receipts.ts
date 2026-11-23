@@ -27,4 +27,6 @@ export const conflictingReuseReceipts: ListingSnapshot = {
     },
   ],
   receipts: [reuseReceipt, uniqueReceipt],
+  accountAgeDays: 400,
+  listingText: "Urgent.",
 };

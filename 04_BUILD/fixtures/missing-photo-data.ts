@@ -14,4 +14,6 @@ export const missingPhotoData: ListingSnapshot = {
   listingId: "listing-1002",
   observations: [],
   receipts: [absenceReceipt],
+  accountAgeDays: -1,
+  listingText: "",
 };

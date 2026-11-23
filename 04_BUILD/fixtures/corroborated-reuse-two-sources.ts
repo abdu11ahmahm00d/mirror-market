@@ -27,4 +27,6 @@ export const corroboratedReuseTwoSources: ListingSnapshot = {
     },
   ],
   receipts: [corpusReceipt, archiveReceipt],
+  accountAgeDays: 8,
+  listingText: "Must sell. Cash only. Final offer.",
 };

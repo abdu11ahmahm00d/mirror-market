@@ -189,7 +189,7 @@ describe("photo-scope properties", () => {
 
 describe("photo-scope fixtures", () => {
   it("generated registry entry exposes the photo-scope signal", () => {
-    expect(ALL_SIGNALS.map((signal) => signal.id)).toEqual(["photo-reuse", "photo-scope"]);
+    expect(ALL_SIGNALS.map((signal) => signal.id)).toEqual(["photo-reuse", "seller-account-age", "pressure-language", "photo-scope"]);
     expect(ALL_SIGNALS.find((signal) => signal.id === SIGNAL_NAME)?.evaluate).toBe(evaluatePhotoScope);
   });
 

@@ -212,6 +212,20 @@ button {
   padding-top: var(--space-6);
 }
 
+.receipts-rail__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.receipts-rail__signal {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-medium);
+  color: var(--ink-soft);
+  letter-spacing: 0.02em;
+}
+
 .receipts-rail__empty,
 .receipts-rail__hint {
   margin: 0;

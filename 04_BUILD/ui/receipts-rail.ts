@@ -7,7 +7,7 @@ function countLabel(total: number, unknowns: number): string {
   return unknowns > 0 ? `${known} + ${unknowns} U` : `${known}`;
 }
 
-export function renderReceiptsRail(findings: readonly Finding[]): HTMLElement {
+export function renderReceiptsRail(findings: readonly Finding[], keyBase = 0): HTMLElement {
   const unknowns = findings.filter((finding) => finding.knowledge === KnowledgeState.Unknown).length;
   const rail = makeElement("section", "receipts-rail");
   rail.setAttribute("role", "region");
@@ -29,7 +29,15 @@ export function renderReceiptsRail(findings: readonly Finding[]): HTMLElement {
       makeElement("p", "receipts-rail__hint", "RUN A FIXTURE TO POPULATE THIS RAIL.")
     );
   } else {
-    findings.forEach((finding, index) => cards.append(renderFindingCard(finding, index)));
+    findings.forEach((finding, index) => {
+      const item = makeElement("div", "receipts-rail__item");
+      item.dataset.signal = finding.source.name;
+      item.append(
+        makeElement("span", "receipts-rail__signal", `SIGNAL · ${finding.source.name.toUpperCase()}`),
+        renderFindingCard(finding, keyBase + index)
+      );
+      cards.append(item);
+    });
   }
 
   rail.append(head, cards);

@@ -19,4 +19,6 @@ export const singleListingUniquePhoto: ListingSnapshot = {
     },
   ],
   receipts: [singleListingReceipt],
+  accountAgeDays: 365,
+  listingText: "Well used item, described at length.",
 };

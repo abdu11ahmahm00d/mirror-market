@@ -19,4 +19,6 @@ export const reusedPhotoMarketplace: ListingSnapshot = {
     },
   ],
   receipts: [corpusReceipt],
+  accountAgeDays: 12,
+  listingText: "Act now. Limited time only. Last chance. Today only.",
 };

@@ -25,6 +25,8 @@ export interface ListingSnapshot {
   readonly listingId: string;
   readonly observations: readonly PhotoObservation[];
   readonly receipts: readonly EvidenceReceipt[];
+  readonly accountAgeDays?: number;
+  readonly listingText?: string;
 }
 
 function attentionRank(state: KnowledgeState): number {

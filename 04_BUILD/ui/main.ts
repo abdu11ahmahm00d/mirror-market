@@ -1,7 +1,7 @@
 import { KnowledgeState, type Finding } from "../contracts/evidence";
 import { FIXTURES } from "../fixtures";
 import type { ListingSnapshot } from "../signals/photo-reuse";
-import { SIGNALS } from "../signals/registry";
+import { ALL_SIGNALS } from "../signals/registry";
 import { makeElement } from "./dom";
 import { renderGhostDom } from "./ghost-dom";
 import { renderPricePast } from "./price-past";
@@ -31,7 +31,8 @@ function dominantState(findings: readonly Finding[]): KnowledgeState {
 function renderFixture(
   snapshot: ListingSnapshot,
   findings: readonly Finding[],
-  index: number
+  index: number,
+  keyBase: number
 ): HTMLElement {
   const section = makeElement("section", "fixture");
   const fixtureId = `SOURCE · FIXTURE ${String(index + 1).padStart(2, "0")} · ${snapshot.provenance} · SYNTHETIC`;
@@ -41,15 +42,18 @@ function renderFixture(
   const dominant = dominantState(findings);
   const attention = makeElement("span", "attention", `ATTENTION · ${ATTENTION_LABEL[dominant]}`);
   attention.dataset.state = dominant;
+  const signalIds = [...new Set(findings.map((finding) => finding.source.name))]
+    .map((name) => name.toUpperCase())
+    .join(" · ");
   const scope = makeElement("div", "fixture__scope");
   scope.append(
-    makeElement("span", "fixture__scope-item", "SCOPE · PHOTO-REUSE SIGNAL"),
+    makeElement("span", "fixture__scope-item", `SCOPE · ${signalIds}`),
     makeElement("span", "fixture__scope-item", "ANALYSIS LOCAL · NOT A VERDICT"),
     attention
   );
 
   const analysis = makeElement("div", "analysis-grid");
-  analysis.append(renderGhostDom(snapshot.listingId), renderReceiptsRail(findings));
+  analysis.append(renderGhostDom(snapshot.listingId), renderReceiptsRail(findings, keyBase));
   section.append(head, scope, analysis, renderHandoffCard(findings, index));
   return section;
 }
@@ -67,8 +71,11 @@ async function main(): Promise<void> {
   const page = makeElement("main", "page");
   page.append(masthead);
   for (const [index, snapshot] of FIXTURES.entries()) {
-    const findings = await SIGNALS[0].evaluate(snapshot);
-    page.append(renderFixture(snapshot, [findings], index));
+    const findings = await Promise.all(
+      ALL_SIGNALS.map((signal) => signal.evaluate(snapshot))
+    );
+    const keyBase = index * ALL_SIGNALS.length + 1;
+    page.append(renderFixture(snapshot, findings, index, keyBase));
   }
   page.append(renderPricePast());
   app.append(page);
