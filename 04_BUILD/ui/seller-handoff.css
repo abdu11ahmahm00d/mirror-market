@@ -6,6 +6,7 @@
 
 .seller-handoff__title {
   margin: 0 0 var(--space-6);
+  color: var(--board-ink);
   font-family: var(--font-sans);
   font-size: var(--text-2xl);
   font-weight: var(--weight-semibold);
@@ -121,6 +122,7 @@
 }
 
 .handoff-question__why,
+.handoff-question__exhibit,
 .handoff-question__source {
   margin: 0;
   font-family: var(--font-mono);
@@ -133,7 +135,13 @@
   color: var(--ink-soft);
 }
 
+.handoff-question__exhibit {
+  margin-top: var(--space-1);
+  color: var(--ink-soft);
+}
+
 .handoff-question__source {
+  margin-top: var(--space-1);
   overflow-wrap: anywhere;
 }
 
@@ -187,6 +195,10 @@
   font-family: var(--font-mono);
   font-size: var(--text-meta);
   color: var(--ink-soft);
+}
+
+.handoff-card__bundle-digest {
+  overflow-wrap: anywhere;
 }
 
 .handoff-card__page-label {
@@ -253,12 +265,12 @@
   margin: var(--space-3) 0 0;
   font-family: var(--font-mono);
   font-size: var(--text-meta);
-  color: var(--ink-soft);
+  color: var(--board-ink);
   text-align: center;
 }
 
 .seller-handoff[data-state="error"] .seller-handoff__status {
-  color: var(--flag);
+  color: var(--paper);
   font-weight: var(--weight-bold);
 }
 

@@ -1,7 +1,14 @@
 import "./live-analysis.css";
-import { ConfidenceLevel, KnowledgeState, type Finding } from "../contracts/evidence";
+import { ConfidenceLevel, KnowledgeState, sha256Digest, type Finding } from "../contracts/evidence";
 import type { AnalyzeResponse } from "../server/schemas";
-import { renderAttention } from "./attention";
+import { renderAdapterTrace } from "./adapter-trace";
+import {
+  renderChainOfCustody,
+  renderDocket,
+  renderIntakeMemo,
+  renderScopeBand,
+  shortDigest,
+} from "./case-board";
 import { makeElement } from "./dom";
 import { renderReceiptsRail } from "./receipts-rail";
 
@@ -17,7 +24,7 @@ const KNOWLEDGE_BY_VALUE: Readonly<Record<string, KnowledgeState>> = {
   CONTRADICTORY: KnowledgeState.Contradictory,
 };
 
-const LEVEL_BY_VALUE: Readonly<Record<string, ConfidenceLevel>> = {
+const LEVELS: Readonly<Record<string, ConfidenceLevel>> = {
   DIRECT: ConfidenceLevel.Direct,
   CORROBORATED: ConfidenceLevel.Corroborated,
   SINGLE_SOURCE: ConfidenceLevel.SingleSource,
@@ -35,49 +42,63 @@ function toFinding(raw: AnalyzeResponse["findings"][number]): Finding {
     source: { name: raw.source.name, snapshot: raw.source.snapshot },
     digest: raw.digest,
     confidence: {
-      level: LEVEL_BY_VALUE[raw.confidence.level] ?? ConfidenceLevel.SingleSource,
+      level: LEVELS[raw.confidence.level] ?? ConfidenceLevel.SingleSource,
       basis: raw.confidence.basis,
     },
     knowledge: KNOWLEDGE_BY_VALUE[raw.knowledge] ?? KnowledgeState.Unknown,
   };
 }
 
-function traceSummary(trace: readonly { adapter: string; status: string }[]): string {
-  if (trace.length === 0) return "NO ADAPTER TRACE";
-  return trace.map((item) => `${item.adapter} · ${item.status.toUpperCase()}`).join(" / ");
+async function caseDigest(payload: AnalyzeResponse): Promise<string> {
+  return sha256Digest(
+    [
+      payload.snapshot.provenance,
+      payload.snapshot.listingId,
+      ...payload.findings.map((finding) => `${finding.source.name}:${finding.digest}`),
+    ].join("|")
+  );
 }
 
-function renderLiveResult(payload: AnalyzeResponse, sourceLabel: string): HTMLElement {
+async function renderLiveResult(payload: AnalyzeResponse, sourceLabel: string): Promise<HTMLElement> {
   const findings = payload.findings.map(toFinding);
-  const section = makeElement("section", "live-result");
+  const unknowns = findings.filter((finding) => finding.knowledge === KnowledgeState.Unknown).length;
+  const digest = await caseDigest(payload);
+  const section = makeElement("section", "live-result case-board");
   section.setAttribute("aria-label", "Live analysis result");
 
   const head = makeElement("header", "live-result__head");
-  head.append(makeElement("p", "live-result__id", `SOURCE · ${sourceLabel} · LIVE API RESPONSE`));
-
-  const scope = makeElement("div", "live-result__scope");
-  scope.append(
-    makeElement("span", "live-result__scope-item", `SNAPSHOT · ${payload.snapshot.provenance}`),
-    makeElement("span", "live-result__scope-item", `TRACE · ${traceSummary(payload.trace)}`),
-    makeElement("span", "live-result__scope-item", "ANALYSIS LOCAL · NOT A VERDICT"),
-    renderAttention(findings)
+  head.append(
+    makeElement("p", "live-result__id", "CASE FILE · LIVE ANALYSIS RESULT"),
+    renderDocket([
+      "FILED LOCAL 2026-11-23",
+      `SOURCE · ${sourceLabel}`,
+      "LIVE API RESPONSE",
+      `SNAPSHOT · ${payload.snapshot.provenance}`,
+      `sha256:${shortDigest(digest)} · CASE RECORD`,
+    ])
   );
 
   const railHost = makeElement("div", "live-result__rail");
   railHost.append(renderReceiptsRail(findings, keyBase));
   keyBase += findings.length + 1;
 
-  section.append(head, scope, railHost);
+  section.append(
+    head,
+    renderAdapterTrace(payload.trace),
+    renderScopeBand(unknowns),
+    railHost,
+    renderChainOfCustody(findings.length, unknowns)
+  );
   return section;
 }
 
-function renderError(detail: string): HTMLElement {
+function renderError(title: string, detail: string): HTMLElement {
   const box = makeElement("section", "live-error");
   box.setAttribute("role", "alert");
   box.append(
-    makeElement("p", "live-error__title", "ANALYSIS UNAVAILABLE"),
+    makeElement("p", "live-error__title", title),
     makeElement("p", "live-error__detail", detail),
-    makeElement("p", "live-error__note", "NO FINDINGS TO SHOW · UNKNOWN REMAINS FIRST-CLASS")
+    makeElement("p", "live-error__note", "NO FINDINGS TO SHOW · UNKNOWN REMAINS FIRST-CLASS · ENTRY RETAINED")
   );
   return box;
 }
@@ -86,11 +107,13 @@ async function errorDetail(response: Response): Promise<string> {
   try {
     const body = (await response.json()) as ErrorBody;
     const code = body.error?.code;
-    if (code !== undefined && code.length > 0) return `${code} · HTTP ${response.status}`;
+    if (code !== undefined && code.length > 0) {
+      return `The analysis endpoint returned ${code} with HTTP ${response.status}. No adapter bytes were retained for this case, so nothing beyond that status is filed.`;
+    }
   } catch {
-    return `HTTP ${response.status}`;
+    return `The analysis endpoint returned HTTP ${response.status}. No adapter bytes were retained for this case, so nothing beyond that status is filed.`;
   }
-  return `HTTP ${response.status}`;
+  return `The analysis endpoint returned HTTP ${response.status}. No adapter bytes were retained for this case, so nothing beyond that status is filed.`;
 }
 
 function setStatus(host: HTMLElement, state: StatusState, text: string): void {
@@ -117,14 +140,14 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
   const offlinePane = makeElement("div", "deck__pane");
   offlinePane.hidden = true;
   offlinePane.append(
-    makeElement("p", "offline-badge", "LABELED OFFLINE FIXTURES / SYNTHETIC")
+    makeElement("p", "offline-badge", "LABELED OFFLINE FIXTURES / SYNTHETIC PATTERNS")
   );
 
   const form = makeElement("form", "paste-form");
   const intro = makeElement(
     "p",
     "deck__intro",
-    "Paste listing text below. Findings are evidence receipts, not a verdict. UNKNOWN stays first-class."
+    "Paste a secondhand listing and we file what the page leaves out — each item with a named source, a captured date and a SHA-256 digest. Four signals run; four adapters report their status. No account, no key, no verdict. Everything below is recorded, not judged."
   );
 
   const inputLabel = makeElement("label", "paste-form__label", "PASTE LISTING TEXT");
@@ -132,8 +155,16 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
   const input = makeElement("textarea", "paste-form__input");
   input.id = "listing-input";
   input.rows = 7;
-  input.placeholder = "Paste the listing title, description, seller text, and any messages here.";
-  input.setAttribute("aria-describedby", "paste-status");
+  input.placeholder =
+    "Paste the listing title, description, seller text, and any messages here, including the full text of anything the page shows in a collapsed panel.";
+  input.setAttribute("aria-describedby", "paste-status paste-counter");
+
+  const counter = makeElement("p", "paste-form__counter", "0 bytes of 65 536 · local limit");
+  counter.id = "paste-counter";
+  input.addEventListener("input", () => {
+    const bytes = new TextEncoder().encode(input.value).byteLength;
+    counter.textContent = `${bytes} bytes of 65 536 · local limit`;
+  });
 
   const sourceLabel = makeElement("label", "paste-form__source-label", "SOURCE LABEL · OPTIONAL");
   sourceLabel.htmlFor = "source-label";
@@ -143,10 +174,10 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
   sourceInput.maxLength = 120;
   sourceInput.placeholder = "Where this text came from";
 
-  const submit = makeElement("button", "paste-form__submit", "ANALYZE");
+  const submit = makeElement("button", "paste-form__submit", "FILE THIS LISTING");
   submit.type = "submit";
 
-  const status = makeElement("p", "status-line", "READY · NO ANALYSIS REQUESTED");
+  const status = makeElement("p", "status-line", "READY · NO ANALYSIS REQUESTED · FOUR SIGNALS STAND BY");
   status.id = "paste-status";
   status.dataset.state = "idle";
   status.setAttribute("aria-live", "polite");
@@ -162,21 +193,31 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
     if (submit.disabled) return;
     const rawText = input.value;
     if (rawText.trim().length === 0) {
-      results.replaceChildren(renderError("The listing text field is empty."));
-      setStatus(status, "error", "NO TEXT TO ANALYZE · PASTE A LISTING FIRST");
+      results.replaceChildren(
+        renderError(
+          "PASTE LISTING TEXT OR CHOOSE A LABELLED FIXTURE.",
+          "The listing field is empty. We cannot file a case without source text, so no adapter was called and no findings were assembled."
+        )
+      );
+      setStatus(status, "error", "NO TEXT FILED · NO ADAPTER CALLED · NOTHING INFERRED");
       input.focus();
       return;
     }
     if (new TextEncoder().encode(rawText).byteLength > RAW_TEXT_BYTE_LIMIT) {
-      results.replaceChildren(renderError("The listing text exceeds the 64 KiB request limit."));
-      setStatus(status, "error", "TEXT EXCEEDS 64 KIB · SHORTEN THE PASTE");
+      results.replaceChildren(
+        renderError(
+          "TEXT EXCEEDS 64 KIB · SHORTEN THE PASTE.",
+          "The request limit is 65 536 bytes. Nothing was sent to the analysis endpoint and no adapter was called."
+        )
+      );
+      setStatus(status, "error", "TEXT EXCEEDS 64 KIB · NOTHING SENT · NOTHING INFERRED");
       return;
     }
 
     const label = sourceInput.value.trim();
     submit.disabled = true;
     results.replaceChildren();
-    setStatus(status, "loading", "ANALYZING · PLEASE WAIT");
+    setStatus(status, "loading", "ANALYZING · PLEASE WAIT · ADAPTER TRACE WILL BE FILED");
     try {
       const response = await fetch(ENDPOINT, {
         method: "POST",
@@ -185,12 +226,14 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
       });
       if (!response.ok) throw new Error(await errorDetail(response));
       const payload = (await response.json()) as AnalyzeResponse;
-      results.replaceChildren(renderLiveResult(payload, label.length > 0 ? label : "PASTED LISTING TEXT"));
-      setStatus(status, "ready", "ANALYSIS COMPLETE · NOT A VERDICT · UNKNOWN IS FIRST-CLASS");
+      results.replaceChildren(
+        await renderLiveResult(payload, label.length > 0 ? label : "PASTED LISTING TEXT")
+      );
+      setStatus(status, "ready", "ANALYSIS FILED · NOT A VERDICT · UNKNOWN REMAINS FIRST-CLASS");
     } catch (error) {
-      const detail = error instanceof Error ? error.message : "REQUEST FAILED";
-      results.replaceChildren(renderError(detail));
-      setStatus(status, "error", "ANALYSIS FAILED · NO FINDINGS TO SHOW");
+      const detail = error instanceof Error ? error.message : "The request failed before any adapter was called.";
+      results.replaceChildren(renderError("ANALYSIS UNAVAILABLE", detail));
+      setStatus(status, "error", "ANALYSIS FAILED · NO FINDINGS TO SHOW · ENTRY RETAINED");
     } finally {
       submit.disabled = false;
     }
@@ -215,8 +258,11 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
 
   const actions = makeElement("div", "paste-form__actions");
   actions.append(submit);
-  form.append(inputLabel, input, sourceLabel, sourceInput, actions);
-  livePane.append(intro, form, status, results);
+  form.append(inputLabel, input, counter, sourceLabel, sourceInput, actions);
+
+  const intake = makeElement("div", "intake-grid");
+  intake.append(form, renderIntakeMemo());
+  livePane.append(intro, intake, status, results);
   root.append(modeSwitch, livePane, offlinePane);
   setMode("live");
   return root;

@@ -3,6 +3,23 @@
   padding: var(--space-6);
   border: 1px solid var(--rule-strong);
   background: var(--paper);
+  box-shadow: var(--shadow-md);
+}
+
+.price-past .chain-footer {
+  margin-inline: 0;
+  border-top-color: var(--rule);
+  color: var(--ink-soft);
+}
+
+.price-past__source-line {
+  margin: var(--space-3) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  line-height: var(--line-height-mono);
+  color: var(--ink-soft);
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
 }
 
 .price-past__stamp {
@@ -174,6 +191,7 @@
 }
 
 .price-past__well-source,
+.price-past__well-captured,
 .price-past__well-digest,
 .price-past__well-archived,
 .price-past__well-fid,

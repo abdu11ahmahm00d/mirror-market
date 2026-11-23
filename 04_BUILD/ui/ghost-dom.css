@@ -46,8 +46,13 @@
   color: var(--film-soft);
 }
 
-.ghost-dom__legend-item {
+.ghost-dom__legend-item,
+.ghost-dom__legend-note {
   white-space: nowrap;
+}
+
+.ghost-dom__legend-note {
+  font-weight: var(--weight-bold);
 }
 
 .ghost-dom__legend-item--hidden,
@@ -83,12 +88,18 @@
   font-size: var(--text-base);
 }
 
-.ghost-line__field {
+.ghost-line__field,
+.ghost-line__source {
   flex: 0 0 100%;
   font-family: var(--font-mono);
   font-size: var(--text-meta);
   color: var(--film-soft);
   letter-spacing: 0.02em;
+}
+
+.ghost-line__source {
+  color: var(--film-soft);
+  opacity: 0.86;
 }
 
 .ghost-annotation {
@@ -105,6 +116,14 @@
 
 .ghost-dom[data-phase="revealed"] .ghost-annotation {
   opacity: 1;
+}
+
+.ghost-dom[data-phase="scanning"] .ghost-line__source {
+  opacity: 0;
+}
+
+.ghost-dom[data-phase="revealed"] .ghost-line__source {
+  opacity: 0.86;
 }
 
 .ghost-annotation__glyph {
@@ -229,6 +248,16 @@
 @media (max-width: 767px) {
   .ghost-dom {
     min-height: 240px;
+  }
+
+  .ghost-annotation__tooltip,
+  .ghost-annotation--flip .ghost-annotation__tooltip {
+    position: fixed;
+    left: var(--space-4);
+    right: var(--space-4);
+    bottom: var(--space-4);
+    width: auto;
+    max-width: none;
   }
 }
 

@@ -13,8 +13,10 @@ function shortDigest(digest: string): string {
 
 function ariaLabelFor(annotation: TruthAnnotation): string {
   const base = `${annotation.kind}: ${annotation.field}, ${annotation.visible}. ${annotation.truth}.`;
-  const silence = annotation.kind === "UNKNOWN" ? " Silence is not evidence." : "";
-  return `${base}${silence} Source: ${annotation.source}. SHA-256 ${shortDigest(annotation.digest)}.`;
+  if (annotation.kind === "UNKNOWN") {
+    return `${base} Silence is not evidence. Source: ${annotation.source}. NO SOURCE BYTES.`;
+  }
+  return `${base} Source: ${annotation.source}. SHA-256 ${shortDigest(annotation.digest)}.`;
 }
 
 function renderAnnotation(annotation: TruthAnnotation, tooltipId: string, flip: boolean): HTMLSpanElement {
@@ -51,7 +53,11 @@ function renderAnnotation(annotation: TruthAnnotation, tooltipId: string, flip: 
   tooltip.setAttribute("role", "tooltip");
   tooltip.append(
     makeElement("span", "ghost-annotation__tip-source", `SOURCE · ${annotation.source}`),
-    makeElement("span", "ghost-annotation__tip-digest", `sha256:${shortDigest(annotation.digest)}`),
+    makeElement(
+      "span",
+      "ghost-annotation__tip-digest",
+      kind === "UNKNOWN" ? "NO SOURCE BYTES" : `sha256:${shortDigest(annotation.digest)}`
+    ),
     makeElement("span", "ghost-annotation__tip-truth", `TRUTH · ${annotation.truth}`)
   );
   span.append(tooltip);
@@ -68,6 +74,7 @@ function renderLegend(): HTMLElement {
     item.append(glyph, document.createTextNode(` ${kind}`));
     legend.append(item);
   }
+  legend.append(makeElement("span", "ghost-dom__legend-note", "— NO VERDICT"));
   return legend;
 }
 
@@ -101,7 +108,14 @@ export function renderGhostDom(listingId: string): HTMLElement {
       const line = makeElement("div", "ghost-line");
       line.append(
         makeElement("span", "ghost-line__field", `${annotation.field} ·`),
-        renderAnnotation(annotation, `ghost-tip-${instance}-${index}`, index === annotations.length - 1)
+        renderAnnotation(annotation, `ghost-tip-${instance}-${index}`, index === annotations.length - 1),
+        makeElement(
+          "span",
+          "ghost-line__source",
+          annotation.kind === "UNKNOWN"
+            ? `SOURCE · ${annotation.source} · NO SOURCE BYTES`
+            : `SOURCE · ${annotation.source} · sha256:${shortDigest(annotation.digest)}`
+        )
       );
       viewport.append(line);
     });

@@ -1,5 +1,6 @@
 import "./price-past.css";
 import { ConfidenceLevel, KnowledgeState, type Finding } from "../contracts/evidence";
+import { renderChainOfCustody } from "./case-board";
 import { makeElement } from "./dom";
 import { renderFindingCard } from "./finding-card";
 import { isArchived, PRICE_PAST_FIXTURE, type ArchivedSnapshot, type TimelinePoint } from "./price-history";
@@ -75,6 +76,7 @@ function renderArchivedPoint(point: ArchivedSnapshot, prefix: string, index: num
   well.setAttribute("role", "tooltip");
   well.append(
     wellLine("price-past__well-source", `SOURCE · ${point.source}`),
+    wellLine("price-past__well-captured", `CAPTURED · ${point.date} · ARCHIVED`),
     wellLine("price-past__well-digest", `sha256:${shortDigest(point.digest)}`),
     wellLine("price-past__well-archived", ARCHIVED_LABEL),
     wellLine("price-past__well-fid", `FIXTURE · ${PRICE_PAST_FIXTURE.provenance}`)
@@ -151,14 +153,26 @@ export function renderPricePast(): HTMLElement {
   const scope = makeElement(
     "p",
     "price-past__scope",
-    "Wayback retail snapshots captured on the dates below. These are historical records, not a current market price and not an appraisal."
+    "Wayback retail snapshots captured on the dates below. Each point is a historical record with its own source and SHA-256 digest. This is not a current market price, not a sold price, and not an appraisal. The current ask is shown separately and labelled ASK (LISTED)."
   );
 
+  const archivedCount = fixture.points.filter(isArchived).length;
+  const unknownCount = fixture.points.length - archivedCount;
   const head = makeElement("div", "price-past__head");
   head.append(
-    makeElement("span", "price-past__head-title", "PRICE PAST · CANON RETAIL TRAIL"),
-    makeElement("span", "price-past__ask", `ASK: ${money(fixture.askUsd)} (LISTED)`),
+    makeElement(
+      "span",
+      "price-past__head-title",
+      `PRICE PAST · CANON RETAIL TRAIL · ${archivedCount} SNAPSHOTS + ${unknownCount} OPEN INTERVAL`
+    ),
+    makeElement("span", "price-past__ask", `ASK (LISTED): ${money(fixture.askUsd)}`),
     makeElement("span", "price-past__head-fixture", "FIXTURE DATA · NO LIVE ARCHIVE CALL")
+  );
+
+  const sourceLine = makeElement(
+    "p",
+    "price-past__source-line",
+    `SOURCE · ${fixture.source} · sha256:${shortDigest(fixture.findingDigest)} · ARCHIVED ONLY · SEE ALSO · Exhibit 01 photo reuse · Exhibit 04 photo scope`
   );
 
   const timeline = makeElement("div", "price-past__timeline");
@@ -177,9 +191,19 @@ export function renderPricePast(): HTMLElement {
 
   const findingLabel = makeElement("p", "price-past__finding-label", "FINDING");
   const finding = findingFor(archived, fixture);
-  const findingCard = renderFindingCard(finding, 0);
+  const findingCard = renderFindingCard(finding, 0, 1, 1);
 
-  section.append(stamp, scope, head, timeline, legend, findingLabel, findingCard);
+  section.append(
+    stamp,
+    scope,
+    head,
+    sourceLine,
+    timeline,
+    legend,
+    findingLabel,
+    findingCard,
+    renderChainOfCustody(archivedCount, unknownCount)
+  );
   wireSelection(section);
   return section;
 }

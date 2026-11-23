@@ -1,0 +1,442 @@
+.exhibits-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  color: var(--ink-soft);
+  letter-spacing: 0.02em;
+}
+
+.exhibits-head__label {
+  font-weight: var(--weight-bold);
+}
+
+.evidence-ledger {
+  padding: var(--space-4);
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  height: 100%;
+}
+
+.evidence-ledger__head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-bottom: var(--space-3);
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+
+.evidence-ledger__title,
+.evidence-ledger__count {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  letter-spacing: 0.08em;
+}
+
+.evidence-ledger__title {
+  font-weight: var(--weight-bold);
+}
+
+.evidence-ledger__count {
+  color: var(--ink-soft);
+}
+
+.evidence-ledger__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+}
+
+.ledger-button {
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  background: var(--paper-sunk);
+  border: 1px solid var(--rule-strong);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.ledger-button:hover {
+  background: var(--memo);
+}
+
+.ledger-button:active {
+  transform: translateY(1px);
+}
+
+.evidence-ledger__status {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  color: var(--clear);
+  letter-spacing: 0.08em;
+}
+
+.evidence-ledger__cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding-top: var(--space-2);
+  max-height: 720px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--rule-strong) var(--paper-sunk);
+  scrollbar-width: thin;
+}
+
+.evidence-ledger__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.evidence-ledger__signal {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-medium);
+  color: var(--ink-soft);
+  letter-spacing: 0.02em;
+}
+
+.evidence-ledger__empty,
+.evidence-ledger__hint {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  color: var(--ink-soft);
+}
+
+.finding-card {
+  --tilt: -1deg;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--paper);
+  color: var(--ink);
+  border-top: 1px solid var(--rule);
+  box-shadow: var(--shadow-md);
+  transform: rotate(var(--tilt));
+  animation: finding-card-settle var(--duration-slow) var(--ease-out) both;
+  animation-delay: var(--settle-delay, 0ms);
+  transition: box-shadow var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.finding-card--tilt-b {
+  --tilt: 1deg;
+}
+
+.finding-card:hover {
+  box-shadow: var(--shadow-lg);
+}
+
+.finding-card:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  transform: rotate(0deg);
+}
+
+.finding-card--contradictory {
+  border: 1px solid var(--contra);
+}
+
+.finding-card--unknown {
+  border: 1px dashed var(--unknown);
+}
+
+.finding-card__tape,
+.finding-card__pin {
+  position: absolute;
+  top: calc(var(--space-2) * -1);
+  pointer-events: none;
+}
+
+.finding-card__tape {
+  left: 50%;
+  width: 88px;
+  height: 24px;
+  background: var(--tape);
+  transform: translateX(-50%) rotate(-3deg);
+}
+
+.finding-card__pin {
+  right: var(--space-4);
+  width: 16px;
+  height: 16px;
+  border-radius: var(--full);
+  background: var(--pin);
+  box-shadow: var(--shadow-sm);
+}
+
+.finding-card__id {
+  margin: 0 var(--space-4) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-medium);
+  color: var(--ink-soft);
+  letter-spacing: 0.08em;
+}
+
+.finding-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.finding-card__toggle {
+  min-height: var(--touch-target);
+  padding: 0 var(--space-2);
+  background: transparent;
+  border: 1px solid var(--rule-strong);
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.finding-card__caret {
+  display: inline-block;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.finding-card[data-expanded="true"] .finding-card__caret {
+  transform: rotate(180deg);
+}
+
+.finding-card__filing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  background: var(--paper-sunk);
+}
+
+.finding-card__filing p,
+.finding-card__cross,
+.finding-card__linked,
+.finding-card__digest-meta {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  line-height: var(--line-height-mono);
+  color: var(--ink-soft);
+  letter-spacing: 0.02em;
+}
+
+.finding-card__hook {
+  display: inline-flex;
+  align-self: flex-start;
+  min-height: var(--space-6);
+  padding: var(--space-1) var(--space-2);
+  background: var(--memo);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.08em;
+  text-decoration: none;
+}
+
+.finding-card__stamp {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--flag);
+  color: var(--paper);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.08em;
+}
+
+.finding-card--contradictory .finding-card__stamp {
+  background: var(--contra);
+}
+
+.finding-card--unknown .finding-card__stamp {
+  background: transparent;
+  border: 1px dashed var(--unknown);
+  color: var(--unknown);
+}
+
+.finding-card__glyph {
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
+.finding-card__claim {
+  max-width: var(--measure);
+  margin: 0;
+  color: var(--flag);
+  font-family: var(--font-sans);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-height-heading);
+}
+
+.finding-card--unknown .finding-card__claim {
+  color: var(--ink);
+  font-size: var(--text-base);
+  line-height: var(--line-height-body);
+}
+
+.finding-card__micro {
+  max-width: var(--measure);
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: var(--line-height-body);
+}
+
+.finding-card__micro--soft {
+  color: var(--ink-soft);
+}
+
+.finding-card__micro-label {
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.04em;
+}
+
+.finding-card__rule {
+  width: 100%;
+  margin: var(--space-1) 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.finding-card__evidence {
+  padding: var(--space-2);
+  background: var(--paper-sunk);
+}
+
+.evidence-list {
+  margin: 0;
+}
+
+.evidence-row {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-3);
+}
+
+.evidence-row + .evidence-row {
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--rule);
+}
+
+.evidence-row__field,
+.evidence-row__value {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  line-height: var(--line-height-mono);
+  letter-spacing: 0.02em;
+}
+
+.evidence-row__field {
+  color: var(--ink-soft);
+}
+
+.evidence-row__value {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.finding-card__digest-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.finding-card__digest {
+  flex: 1 1 24ch;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-regular);
+  letter-spacing: 0.02em;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: copy;
+}
+
+.finding-card__copied {
+  visibility: hidden;
+  color: var(--clear);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.08em;
+}
+
+.finding-card__copied[data-visible="true"] {
+  visibility: visible;
+}
+
+@keyframes finding-card-settle {
+  from {
+    opacity: 0;
+    transform: rotate(4deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(var(--tilt));
+  }
+}
+
+@media (max-width: 767px) {
+  .finding-card,
+  .finding-card:focus-within {
+    transform: none;
+    animation: none;
+  }
+
+  .finding-card__digest,
+  .finding-card__toggle {
+    min-height: var(--touch-target);
+  }
+
+  .evidence-ledger__cards {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finding-card {
+    transform: none;
+    animation: none;
+  }
+}
