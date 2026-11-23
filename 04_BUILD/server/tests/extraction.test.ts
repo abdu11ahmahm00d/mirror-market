@@ -1,8 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as fc from "fast-check";
 import {
   HF_MODEL,
   claimsFor,
+  extractClaims,
   normalizeAccountAgeDays,
   normalizePressurePhrases,
   parseModelClaims,
@@ -13,12 +14,47 @@ import {
   KnowledgeState,
   sha256Digest,
 } from "../../contracts/evidence";
-import type { ClaimCandidates } from "../adapters";
+import type { AdapterContext, ClaimCandidates } from "../adapters";
+import { ENDPOINTS, isAllowedOutboundUrl } from "../config";
 import { evaluatePhotoReuse, type ListingSnapshot } from "../../signals/photo-reuse";
 import { evaluateSellerAccountAge } from "../../signals/seller-account-age";
 import { evaluatePressureLanguage } from "../../signals/pressure-language";
 
+const { chatCompletion, getExtractionTokenMock } = vi.hoisted(() => ({
+  chatCompletion: vi.fn(),
+  getExtractionTokenMock: vi.fn(),
+}));
+
+vi.mock("@huggingface/inference", () => ({
+  InferenceClient: function InferenceClient() {
+    return { chatCompletion };
+  },
+}));
+
+vi.mock("../credentials", () => ({
+  getExtractionToken: () => getExtractionTokenMock(),
+}));
+
 const PROVENANCE = `live:hf:${HF_MODEL}@2026-11-23T00:00:00.000Z`;
+const EXTRACT_CTX: AdapterContext = {
+  rawText: "seller account age is 5 days",
+  normalizedText: "seller account age is 5 days",
+};
+
+function stubFetch(body: string, status = 200) {
+  const fetchMock = vi.fn(async (_url: string) => ({
+    ok: status >= 200 && status < 300,
+    status,
+    text: async () => body,
+  }));
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.resetAllMocks();
+});
 
 async function snapshotFromClaims(
   claims: ClaimCandidates,
@@ -174,5 +210,92 @@ describe("claim to snapshot mapping", () => {
     expect((await evaluatePressureLanguage(flagged)).claim).toContain("three or more");
     const quiet = await snapshotFromClaims({}, "vintage camera for sale");
     expect((await evaluatePressureLanguage(quiet)).claim).toContain("fewer than three");
+  });
+});
+
+describe("extraction provider fallback", () => {
+  it("F1_uses_no_key_endpoint_when_hf_credential_missing", async () => {
+    getExtractionTokenMock.mockReturnValue(undefined);
+    const fetchMock = stubFetch('{"accountAgeDays":5}');
+    const result = await extractClaims(EXTRACT_CTX);
+    expect(chatCompletion).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const url = String(fetchMock.mock.calls[0]?.[0]);
+    expect(url.startsWith(ENDPOINTS.pollinationsText)).toBe(true);
+    expect(isAllowedOutboundUrl(url)).toBe(true);
+    expect(result.adapter).toBe("live:pollinations-extraction");
+    expect(result.trace.adapter).toBe("live:pollinations-extraction");
+    expect(result.trace.status).toBe("ok");
+    expect(result.claims.accountAgeDays).toBe(5);
+    expect(result.receipt.knowledge).toBe(KnowledgeState.Known);
+    expect(result.receipt.source.name).toContain("live:pollinations:");
+    expect(result.receipt.digest).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("F2_falls_back_when_hf_inference_fails", async () => {
+    getExtractionTokenMock.mockReturnValue("test-token");
+    chatCompletion.mockRejectedValue(new Error("402"));
+    const fetchMock = stubFetch('{"accountAgeDays":5}');
+    const result = await extractClaims(EXTRACT_CTX);
+    expect(chatCompletion).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result.adapter).toBe("live:pollinations-extraction");
+    expect(result.trace.status).toBe("ok");
+    expect(result.receipt.knowledge).toBe(KnowledgeState.Known);
+  });
+
+  it("F3_hf_success_skips_fallback", async () => {
+    getExtractionTokenMock.mockReturnValue("test-token");
+    chatCompletion.mockResolvedValue({
+      choices: [{ message: { content: '{"accountAgeDays":5}' } }],
+    });
+    const fetchMock = stubFetch('{"accountAgeDays":9}');
+    const result = await extractClaims(EXTRACT_CTX);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result.adapter).toBe("live:hf-extraction");
+    expect(result.trace.adapter).toBe("live:hf-extraction");
+    expect(result.trace.status).toBe("ok");
+    expect(result.receipt.knowledge).toBe(KnowledgeState.Known);
+    expect(result.claims.accountAgeDays).toBe(5);
+    expect(result.receipt.source.name).toContain(`live:hf:${HF_MODEL}@`);
+  });
+
+  it("F4_both_providers_fail_degrades_to_unknown", async () => {
+    getExtractionTokenMock.mockReturnValue("test-token");
+    chatCompletion.mockRejectedValue(new Error("402"));
+    const fetchMock = vi.fn(async () => Promise.reject(new Error("offline")));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await extractClaims(EXTRACT_CTX);
+    expect(result.adapter).toBe("live:pollinations-extraction");
+    expect(result.trace.status).toBe("error");
+    expect(result.claims).toEqual({});
+    expect(result.receipt.knowledge).toBe(KnowledgeState.Unknown);
+    expect(result.receipt.digest).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("F5_fallback_reuses_source_checked_claims_only", async () => {
+    getExtractionTokenMock.mockReturnValue(undefined);
+    stubFetch('{"accountAgeDays":999,"pressurePhrases":["not in source"],"risk":"HIGH"}');
+    const result = await extractClaims(EXTRACT_CTX);
+    expect(result.claims).toEqual({});
+    expect(result.receipt.knowledge).toBe(KnowledgeState.Unknown);
+    expect(result.adapter).toBe("live:pollinations-extraction");
+  });
+
+  it("F6_falls_back_when_hf_output_fails_schema", async () => {
+    getExtractionTokenMock.mockReturnValue("test-token");
+    chatCompletion.mockResolvedValue({ choices: [{ message: { content: "not json" } }] });
+    const fetchMock = stubFetch('{"accountAgeDays":5}');
+    const result = await extractClaims(EXTRACT_CTX);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result.adapter).toBe("live:pollinations-extraction");
+    expect(result.receipt.knowledge).toBe(KnowledgeState.Known);
+  });
+
+  it("F7_pollinations_endpoint_is_pinned_and_allowed", () => {
+    const url = `${ENDPOINTS.pollinationsText}${encodeURIComponent("camera for sale")}`;
+    expect(new URL(ENDPOINTS.pollinationsText).hostname).toBe("text.pollinations.ai");
+    expect(isAllowedOutboundUrl(url)).toBe(true);
+    expect(isAllowedOutboundUrl("https://evil.example.com/")).toBe(false);
   });
 });

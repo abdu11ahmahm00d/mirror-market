@@ -1,6 +1,5 @@
 import { ConfidenceLevel, KnowledgeState, sha256Digest, type Finding } from "../contracts/evidence";
-import { ADAPTER_TIMEOUT_MS } from "./config";
-import { hasExtractionCredential } from "./credentials";
+import { ADAPTER_TIMEOUT_MS, EXTRACTION_TIMEOUT_MS } from "./config";
 import type { TraceRecord } from "./schemas";
 import { createWaybackAdapter } from "./adapters/wayback";
 import { createComparableAdapter } from "./adapters/comparables";
@@ -101,11 +100,12 @@ async function runAdapter(
   adapter: string,
   work: (ctx: AdapterContext) => Promise<AdapterResult>,
   ctx: AdapterContext,
-  fallback: UnknownReason
+  fallback: UnknownReason,
+  timeoutMs: number = ADAPTER_TIMEOUT_MS
 ): Promise<AdapterResult> {
   const startedAt: number = Date.now();
   try {
-    return await withTimeout(work(ctx), ADAPTER_TIMEOUT_MS, adapter);
+    return await withTimeout(work(ctx), timeoutMs, adapter);
   } catch (error) {
     const status = error instanceof TimeoutError ? "timeout" : "error";
     return buildUnknown(adapter, fallback, startedAt, status);
@@ -115,19 +115,7 @@ async function runAdapter(
 export function createShellAdapters(): AnalysisAdapters {
   return {
     extract: (ctx) =>
-      runAdapter(
-        "live:hf-extraction",
-        hasExtractionCredential()
-          ? extractClaims
-          : () =>
-              buildUnknown(
-                "live:hf-extraction",
-                "extraction-credential-missing",
-                Date.now()
-              ),
-        ctx,
-        "extraction-unavailable"
-      ),
+      runAdapter("live:extraction", extractClaims, ctx, "extraction-unavailable", EXTRACTION_TIMEOUT_MS),
     wayback: (ctx) =>
       runAdapter("live:wayback-cdx", createWaybackAdapter(), ctx, "wayback-unavailable"),
     comparable: (ctx) =>

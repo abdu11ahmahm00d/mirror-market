@@ -15,13 +15,15 @@ export const PORT: number = (() => {
 export const RAW_TEXT_BYTE_LIMIT = 65536;
 export const BODY_BYTE_LIMIT = "256kb";
 export const ADAPTER_TIMEOUT_MS = 8000;
-export const TOTAL_TIMEOUT_MS = 15000;
+export const EXTRACTION_TIMEOUT_MS = 20000;
+export const TOTAL_TIMEOUT_MS = 30000;
 
 export const OUTBOUND_HOSTS: ReadonlySet<string> = new Set([
   "huggingface.co",
   "router.huggingface.co",
   "web.archive.org",
   "fakestoreapi.com",
+  "text.pollinations.ai",
 ]);
 
 export const EBAY_ADAPTER_ENABLED = false;
@@ -36,6 +38,7 @@ export const ENDPOINTS = Object.freeze({
   hfWhoami: "https://huggingface.co/api/whoami-v2",
   waybackCdx: "https://web.archive.org/cdx/search/cdx",
   marketplaceSearch: "https://fakestoreapi.com/products",
+  pollinationsText: "https://text.pollinations.ai/",
 });
 
 export class EgressPolicyError extends Error {

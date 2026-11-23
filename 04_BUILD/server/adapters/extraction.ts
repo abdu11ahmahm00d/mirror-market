@@ -6,12 +6,17 @@ import {
   sha256Digest,
   type Finding,
 } from "../../contracts/evidence";
+import { ENDPOINTS, assertAllowedOutboundUrl } from "../config";
 import { getExtractionToken } from "../credentials";
 import type { AdapterContext, AdapterResult, ClaimCandidates } from "../adapters";
 
-const ADAPTER = "live:hf-extraction";
+const ADAPTER_HF = "live:hf-extraction";
+const ADAPTER_POLLINATIONS = "live:pollinations-extraction";
+const LABEL_HF = "live:hf";
+const LABEL_POLLINATIONS = "live:pollinations";
 
 export const HF_MODEL = "Qwen/Qwen2.5-7B-Instruct";
+const POLLINATIONS_MODEL = "text-default";
 
 const MAX_CLAIM_AGE_DAYS = 36500;
 const MAX_RESPONSE_CHARS = 8192;
@@ -107,11 +112,16 @@ export function claimsFor(
   };
 }
 
-export async function extractClaims(ctx: AdapterContext): Promise<AdapterResult> {
-  const startedAt: number = Date.now();
-  const token = getExtractionToken();
-  if (token === undefined) throw new Error("extraction credential unavailable");
+interface ProviderOutcome {
+  readonly adapter: string;
+  readonly label: string;
+  readonly source: "hf" | "pollinations";
+  readonly model: string;
+  readonly claims: ClaimCandidates;
+  readonly responseDigest: string;
+}
 
+async function extractFromHf(ctx: AdapterContext, token: string): Promise<ProviderOutcome> {
   const client = new InferenceClient(token);
   const response = await client.chatCompletion({
     model: HF_MODEL,
@@ -122,36 +132,102 @@ export async function extractClaims(ctx: AdapterContext): Promise<AdapterResult>
     max_tokens: MAX_TOKENS,
     temperature: 0,
   });
-
   const content = response?.choices?.[0]?.message?.content;
   if (typeof content !== "string") throw new Error("model returned no textual content");
-  const responseDigest = await sha256Digest(content);
   const parsed = parseModelClaims(content);
   if (parsed === undefined) throw new Error("model output failed claim schema validation");
+  return {
+    adapter: ADAPTER_HF,
+    label: LABEL_HF,
+    source: "hf",
+    model: HF_MODEL,
+    claims: claimsFor(parsed, ctx.normalizedText),
+    responseDigest: await sha256Digest(content),
+  };
+}
 
-  const claims = claimsFor(parsed, ctx.normalizedText);
-  const hasClaims = Object.keys(claims).length > 0;
+async function extractFromPollinations(ctx: AdapterContext): Promise<ProviderOutcome> {
+  const prompt = `${SYSTEM_PROMPT}\n\n${userPromptFor(ctx.normalizedText)}`;
+  const request = new URL(`${ENDPOINTS.pollinationsText}${encodeURIComponent(prompt)}`);
+  assertAllowedOutboundUrl(request.toString());
+  const response = await fetch(request.toString(), { headers: { accept: "text/plain" } });
+  if (!response.ok) throw new Error(`pollinations returned ${response.status}`);
+  const content = await response.text();
+  if (new TextEncoder().encode(content).byteLength > MAX_RESPONSE_CHARS) {
+    throw new Error("pollinations response exceeded cap");
+  }
+  const parsed = parseModelClaims(content);
+  if (parsed === undefined) throw new Error("model output failed claim schema validation");
+  return {
+    adapter: ADAPTER_POLLINATIONS,
+    label: LABEL_POLLINATIONS,
+    source: "pollinations",
+    model: POLLINATIONS_MODEL,
+    claims: claimsFor(parsed, ctx.normalizedText),
+    responseDigest: await sha256Digest(content),
+  };
+}
+
+export async function extractClaims(ctx: AdapterContext): Promise<AdapterResult> {
+  const startedAt: number = Date.now();
+  const token = getExtractionToken();
+  let outcome: ProviderOutcome | undefined;
+  if (token !== undefined) {
+    try {
+      outcome = await extractFromHf(ctx, token);
+    } catch {
+      outcome = undefined;
+    }
+  }
+  if (outcome === undefined) {
+    try {
+      outcome = await extractFromPollinations(ctx);
+    } catch {
+      outcome = undefined;
+    }
+  }
+  const durationMs = Math.max(0, Date.now() - startedAt);
+  if (outcome === undefined) {
+    const text = "extraction adapter returned no verifiable data";
+    const receipt: Finding = {
+      claim: `unknown: ${ADAPTER_POLLINATIONS} evidence unavailable`,
+      source: { name: ADAPTER_POLLINATIONS, snapshot: text },
+      digest: await sha256Digest(`${ADAPTER_POLLINATIONS}|${text}`),
+      confidence: {
+        level: ConfidenceLevel.SingleSource,
+        basis: "adapter produced no verifiable data",
+      },
+      knowledge: KnowledgeState.Unknown,
+    };
+    return {
+      adapter: ADAPTER_POLLINATIONS,
+      receipt,
+      claims: {},
+      trace: { adapter: ADAPTER_POLLINATIONS, status: "error", durationMs },
+    };
+  }
+  const hasClaims = Object.keys(outcome.claims).length > 0;
   const generatedAt = new Date().toISOString();
-  const provenance = `live:hf:${HF_MODEL}@${generatedAt}`;
+  const provenance = `live:${outcome.source}:${outcome.model}@${generatedAt}`;
   const digest = await sha256Digest(
-    `${provenance}|${ctx.normalizedText}|${responseDigest}|${JSON.stringify(claims)}`
+    `${provenance}|${ctx.normalizedText}|${outcome.responseDigest}|${JSON.stringify(outcome.claims)}`
   );
   const receipt: Finding = {
     claim: hasClaims
-      ? "live:hf extraction produced source-checked claims"
-      : "live:hf extraction produced no source-checked claims",
+      ? `${outcome.label} extraction produced source-checked claims`
+      : `${outcome.label} extraction produced no source-checked claims`,
     source: { name: provenance, snapshot: ctx.normalizedText },
     digest,
     confidence: {
       level: ConfidenceLevel.SingleSource,
-      basis: `parsed structured claims from ${HF_MODEL}; digest attests canonicalized response bytes`,
+      basis: `parsed structured claims from ${outcome.model}; digest attests canonicalized response bytes`,
     },
     knowledge: hasClaims ? KnowledgeState.Known : KnowledgeState.Unknown,
   };
   return {
-    adapter: ADAPTER,
+    adapter: outcome.adapter,
     receipt,
-    claims,
-    trace: { adapter: ADAPTER, status: "ok", durationMs: Math.max(0, Date.now() - startedAt) },
+    claims: outcome.claims,
+    trace: { adapter: outcome.adapter, status: "ok", durationMs },
   };
 }
