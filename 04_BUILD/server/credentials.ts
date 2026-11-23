@@ -8,3 +8,7 @@ const extractionToken: string | undefined = (() => {
 export function hasExtractionCredential(): boolean {
   return extractionToken !== undefined;
 }
+
+export function getExtractionToken(): string | undefined {
+  return extractionToken;
+}

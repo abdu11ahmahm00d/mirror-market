@@ -21,7 +21,7 @@ export const OUTBOUND_HOSTS: ReadonlySet<string> = new Set([
   "huggingface.co",
   "router.huggingface.co",
   "web.archive.org",
-  "api.mercadolibre.com",
+  "fakestoreapi.com",
 ]);
 
 export const EBAY_ADAPTER_ENABLED = false;
@@ -35,7 +35,7 @@ export const ENDPOINTS = Object.freeze({
   hfInference: "https://router.huggingface.co/hf-inference",
   hfWhoami: "https://huggingface.co/api/whoami-v2",
   waybackCdx: "https://web.archive.org/cdx/search/cdx",
-  marketplaceSearch: "https://api.mercadolibre.com/sites/MLA/search",
+  marketplaceSearch: "https://fakestoreapi.com/products",
 });
 
 export class EgressPolicyError extends Error {

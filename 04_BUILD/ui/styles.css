@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   color-scheme: light;
   --paper: oklch(0.98 0.005 90);
   --paper-sunk: oklch(0.94 0.008 90);
@@ -435,4 +435,3 @@ button {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-

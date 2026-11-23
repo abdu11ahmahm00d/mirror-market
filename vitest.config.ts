@@ -1,8 +1,8 @@
-﻿import { defineConfig } from "vitest/config";
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    dir: "04_BUILD/tests",
+    include: ["04_BUILD/**/*.test.ts"],
     environment: "node",
   },
 });
