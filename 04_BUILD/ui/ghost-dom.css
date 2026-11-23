@@ -103,7 +103,7 @@
   display: inline-block;
   outline-offset: 2px;
   cursor: help;
-  transition: text-decoration-thickness var(--duration-fast) var(--ease-out), border-width var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-release) var(--ease-out), scale var(--duration-release) var(--ease-out);
 }
 
 .ghost-annotation__glyph {
@@ -144,14 +144,22 @@
   color: var(--field-ink);
 }
 
-.ghost-annotation:hover,
 .ghost-annotation:focus-visible {
   text-decoration-thickness: 2px;
 }
 
-.ghost-annotation--unknown:hover,
 .ghost-annotation--unknown:focus-visible {
   border-width: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ghost-annotation:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .ghost-annotation--unknown:hover {
+    border-width: 2px;
+  }
 }
 
 .ghost-annotation::after {
@@ -164,12 +172,23 @@
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
+.ghost-annotation:focus-visible::after {
+  opacity: 0.06;
+}
+
 .ghost-annotation:active {
   scale: 0.98;
+  transition-duration: var(--duration-press);
 }
 
 .ghost-annotation:active::after {
   opacity: 0.08;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ghost-annotation:hover::after {
+    opacity: 0.06;
+  }
 }
 
 .ghost-annotation__tooltip {
@@ -201,10 +220,16 @@
   right: 0;
 }
 
-.ghost-annotation:hover .ghost-annotation__tooltip,
 .ghost-annotation:focus-visible .ghost-annotation__tooltip {
   visibility: visible;
   opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ghost-annotation:hover .ghost-annotation__tooltip {
+    visibility: visible;
+    opacity: 1;
+  }
 }
 
 .ghost-annotation__tip-source,
@@ -235,9 +260,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ghost-annotation,
   .ghost-annotation::after,
   .ghost-annotation__tooltip {
-    transition-duration: 0ms;
+    transition: opacity var(--duration-release) var(--ease-out);
   }
 }

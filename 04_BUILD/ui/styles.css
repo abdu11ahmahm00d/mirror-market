@@ -60,6 +60,8 @@
   --duration-fast: 150ms;
   --duration-normal: 250ms;
   --duration-slow: 400ms;
+  --duration-press: 160ms;
+  --duration-release: 100ms;
   --duration-showcase: 5000ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
@@ -114,6 +116,19 @@ a {
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+.status-line,
+.seller-handoff__status,
+.evidence-ledger__status,
+.adapter-trace__status {
+  transition: opacity var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+
+.status-line[data-flash="true"],
+.seller-handoff__status[data-flash="true"],
+.adapter-trace__status[data-flash="true"] {
+  opacity: 0.4;
 }
 
 .sr-only {
@@ -438,29 +453,49 @@ a {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0ms !important;
-    animation-duration: 0ms !important;
+  .verdict-stamp,
+  .price-past__stamp {
+    transform: rotate(0deg) !important;
+  }
+
+  .finding-card,
+  .finding-card__glyph .ui-icon path,
+  .status-line[data-state="loading"]::after {
+    animation: none !important;
+  }
+
+  .finding-card__glyph .ui-icon path {
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
   }
 
   button,
   summary,
   [role="button"],
   .ghost-annotation,
+  .ui-icon,
+  .finding-card__caret,
+  .finding-card__toggle .ui-icon--caret,
+  .ledger-button .ui-icon--caret,
   .finding-card__details-inner,
   .finding-card__copied,
   .evidence-ledger__status,
-  .status-line[data-state="loading"]::after,
   .mode-switch__button::before,
   .price-past__well,
-  .seller-handoff__status {
-    scale: none !important;
+  .price-past__point::before,
+  .seller-handoff__status,
+  .status-line[data-state="loading"]::after {
+    transform: none !important;
+    scale: 1 !important;
   }
 
-  .verdict-stamp {
-    transform: rotate(0deg);
+  .price-past__well {
+    transform: var(--well-shift) !important;
+  }
+
+  .status-line[data-state="loading"]::after {
+    background: var(--vermilion);
+    opacity: 0.4;
   }
 }
 

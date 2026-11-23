@@ -41,31 +41,16 @@
   stroke: var(--orb-ring);
   stroke-width: 1.5;
   stroke-dasharray: 7 6;
-  animation: orb-dash calc(var(--duration-slow) * 6) linear infinite;
-}
-
-.fluid-orb .orb-flow-a,
-.fluid-orb .orb-flow-b {
-  transform-box: view-box;
-  transform-origin: 50% 50%;
 }
 
 .fluid-orb .orb-flow-a {
-  animation: orb-spin-a calc(var(--duration-slow) * 8) linear infinite;
-}
-
-.fluid-orb .orb-flow-b {
-  animation: orb-spin-b calc(var(--duration-slow) * 12) linear infinite;
-}
-
-.fluid-orb .orb-blob {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: orb-blob-scale calc(var(--duration-slow) * 6) var(--ease-in-out) infinite;
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: orb-spin-a calc(var(--duration-slow) * 20) linear infinite;
 }
 
 .fluid-orb[data-phase="enter"] {
-  transform-origin: var(--origin-x, 50%) var(--origin-y, 50%);
+  transform-origin: 50% 50%;
   animation: orb-enter var(--duration-normal) var(--ease-out) both;
 }
 
@@ -78,21 +63,6 @@
   to { transform: rotate(360deg); }
 }
 
-@keyframes orb-spin-b {
-  from { transform: rotate(360deg); }
-  to { transform: rotate(0deg); }
-}
-
-@keyframes orb-blob-scale {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.06); }
-}
-
-@keyframes orb-dash {
-  from { stroke-dashoffset: 0; }
-  to { stroke-dashoffset: -26; }
-}
-
 @keyframes orb-enter {
   from { opacity: 0; scale: 0.96; }
   to { opacity: 1; scale: 1; }
@@ -103,15 +73,24 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fluid-orb,
-  .fluid-orb .orb-flow-a,
-  .fluid-orb .orb-flow-b,
-  .fluid-orb .orb-blob,
-  .fluid-orb .orb-ring {
-    animation: none !important;
+  .fluid-orb .orb-flow-a {
+    animation: none;
   }
 
-  .fluid-orb .orb-ring {
-    stroke-dashoffset: 0;
+  .fluid-orb[data-phase="enter"],
+  .fluid-orb[data-exit="true"] {
+    animation: none;
+    opacity: 1;
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+
+  .fluid-orb[data-exit="true"] {
+    opacity: 0;
+  }
+
+  @starting-style {
+    .fluid-orb[data-phase="enter"] {
+      opacity: 0;
+    }
   }
 }

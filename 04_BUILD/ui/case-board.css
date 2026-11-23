@@ -11,17 +11,20 @@
   font-weight: var(--weight-bold);
   letter-spacing: 0.1em;
   cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+  transition: background var(--duration-release) var(--ease-out), transform var(--duration-release) var(--ease-out), scale var(--duration-release) var(--ease-out);
 }
 
-.file-tab:hover {
-  background: var(--paper-sunk);
-  box-shadow: var(--shadow-print-small);
+@media (hover: hover) and (pointer: fine) {
+  .file-tab:hover {
+    background: var(--paper-sunk);
+    box-shadow: var(--shadow-print-small);
+  }
 }
 
 .file-tab:active {
   transform: translateY(1px);
   scale: 0.98;
+  transition-duration: var(--duration-press);
 }
 
 .case-memo {

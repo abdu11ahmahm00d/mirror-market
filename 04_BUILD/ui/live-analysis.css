@@ -27,7 +27,7 @@
   letter-spacing: 0.1em;
   cursor: pointer;
   transform-origin: var(--origin-x, 50%) var(--origin-y, 50%);
-  transition: color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+  transition: color var(--duration-release) var(--ease-out), transform var(--duration-release) var(--ease-out), scale var(--duration-release) var(--ease-out);
 }
 
 .mode-switch__button::before {
@@ -45,18 +45,21 @@
   pointer-events: none;
 }
 
-.mode-switch__button[aria-pressed="true"]::before {
-  opacity: 1;
-  scale: 1;
-}
-
-.mode-switch__button:hover {
-  box-shadow: var(--shadow-print-small);
+@media (hover: hover) and (pointer: fine) {
+  .mode-switch__button:hover {
+    box-shadow: var(--shadow-print-small);
+  }
 }
 
 .mode-switch__button:active {
   transform: translateY(1px);
   scale: 0.98;
+  transition-duration: var(--duration-press);
+}
+
+.mode-switch__button[aria-pressed="true"]::before {
+  opacity: 1;
+  scale: 1;
 }
 
 .mode-switch__button[aria-pressed="true"] {
@@ -158,16 +161,19 @@
   font-weight: var(--weight-bold);
   letter-spacing: 0.1em;
   cursor: pointer;
-  transition: box-shadow var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-release) var(--ease-out), scale var(--duration-release) var(--ease-out);
 }
 
-.paste-form__submit:hover:not(:disabled) {
-  box-shadow: var(--shadow-print-small);
+@media (hover: hover) and (pointer: fine) {
+  .paste-form__submit:hover:not(:disabled) {
+    box-shadow: var(--shadow-print-small);
+  }
 }
 
 .paste-form__submit:active:not(:disabled) {
   transform: translateY(1px);
   scale: 0.98;
+  transition-duration: var(--duration-press);
 }
 
 .paste-form__submit:disabled {

@@ -18,11 +18,13 @@ export function setPointerOrigin(host: HTMLElement, event: PointerLikeEvent): vo
   const y = clampPercent(((event.clientY - rect.top) / rect.height) * 100);
   host.style.setProperty("--origin-x", `${x}%`);
   host.style.setProperty("--origin-y", `${y}%`);
+  host.style.transformOrigin = `${x}% ${y}%`;
 }
 
 export function clearPointerOrigin(host: HTMLElement): void {
   host.style.removeProperty("--origin-x");
   host.style.removeProperty("--origin-y");
+  host.style.removeProperty("transform-origin");
 }
 
 export function installUniversalPress(): void {

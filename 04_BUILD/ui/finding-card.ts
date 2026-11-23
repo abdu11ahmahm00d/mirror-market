@@ -123,6 +123,8 @@ export function renderFindingCard(
   const copy = copyFor(finding, index);
   const article = makeElement("article", `finding-card finding-card--${variant}`);
   article.dataset.knowledge = finding.knowledge;
+  article.style.setProperty("--cascade-step", "var(--stagger)");
+  article.style.setProperty("--cascade-index", String(Math.min(ordinal - 1, 6)));
 
   const claim = makeElement("p", "finding-card__claim", finding.claim);
   if (unknown) {
@@ -201,7 +203,6 @@ export function renderFindingCard(
     const expanded = toggle.getAttribute("aria-expanded") !== "true";
     toggle.setAttribute("aria-expanded", String(expanded));
     article.dataset.expanded = String(expanded);
-    article.style.removeProperty("--cascade-step");
   });
 
   const hasBytes = finding.digest.trim().length > 0;

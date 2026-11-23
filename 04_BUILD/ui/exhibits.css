@@ -79,17 +79,20 @@
   font-weight: var(--weight-medium);
   letter-spacing: 0.06em;
   cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+  transition: background var(--duration-release) var(--ease-out), transform var(--duration-release) var(--ease-out), scale var(--duration-release) var(--ease-out);
 }
 
-.ledger-button:hover {
-  background: var(--paper);
-  box-shadow: var(--shadow-print-small);
+@media (hover: hover) and (pointer: fine) {
+  .ledger-button:hover {
+    background: var(--paper);
+    box-shadow: var(--shadow-print-small);
+  }
 }
 
 .ledger-button:active {
   transform: translateY(1px);
   scale: 0.98;
+  transition-duration: var(--duration-press);
 }
 
 .evidence-ledger__status {
@@ -99,10 +102,10 @@
   font-weight: var(--weight-bold);
   color: var(--teal);
   letter-spacing: 0.08em;
-  transform-origin: var(--origin-x, 50%) var(--origin-y, 0%);
+  transform-origin: 50% 0%;
   opacity: 0;
   scale: 0.96;
-  transition: opacity var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out);
+  transition: opacity var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out);
 }
 
 .evidence-ledger__status[data-flash="true"],
@@ -179,7 +182,6 @@
 }
 
 .finding-card {
-  --cascade-delay: calc(var(--stagger) * var(--cascade-step, 0));
   position: relative;
   display: flex;
   flex-direction: column;
@@ -192,12 +194,14 @@
   border-left: 4px solid var(--vermilion);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-print);
-  animation: finding-card-settle var(--duration-slow) var(--ease-out) both;
-  transition: box-shadow var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+  animation: finding-card-settle var(--duration-normal) var(--ease-out) both;
+  animation-delay: calc(var(--cascade-step, var(--stagger)) * var(--cascade-index, 0));
 }
 
-.finding-card:hover {
-  box-shadow: var(--shadow-print), var(--shadow-print-small);
+@media (hover: hover) and (pointer: fine) {
+  .finding-card:hover {
+    box-shadow: var(--shadow-print), var(--shadow-print-small);
+  }
 }
 
 .finding-card:focus-within {
@@ -245,11 +249,13 @@
   font-weight: var(--weight-bold);
   letter-spacing: 0.08em;
   cursor: pointer;
+  transition: transform var(--duration-release) var(--ease-out), scale var(--duration-release) var(--ease-out);
 }
 
 .finding-card__toggle:active {
   transform: translateY(1px);
   scale: 0.98;
+  transition-duration: var(--duration-press);
 }
 
 .finding-card__caret {
@@ -267,8 +273,8 @@
   opacity: 1;
   visibility: visible;
   transition:
-    grid-template-rows var(--duration-normal) var(--ease-in-out) var(--cascade-delay, 0ms),
-    opacity var(--duration-normal) var(--ease-in-out) var(--cascade-delay, 0ms),
+    grid-template-rows var(--duration-normal) var(--ease-in-out),
+    opacity var(--duration-normal) var(--ease-in-out),
     visibility 0s linear 0s;
 }
 
@@ -277,17 +283,17 @@
   opacity: 0;
   visibility: hidden;
   transition:
-    grid-template-rows var(--duration-normal) var(--ease-in-out) var(--cascade-delay, 0ms),
-    opacity var(--duration-normal) var(--ease-in-out) var(--cascade-delay, 0ms),
-    visibility 0s linear calc(var(--cascade-delay, 0ms) + var(--duration-normal));
+    grid-template-rows var(--duration-normal) var(--ease-in-out),
+    opacity var(--duration-normal) var(--ease-in-out),
+    visibility 0s linear var(--duration-normal);
 }
 
 .finding-card__details-inner {
   min-height: 0;
   overflow: hidden;
-  transform-origin: var(--origin-x, 100%) var(--origin-y, 0%);
+  transform-origin: 100% 0%;
   scale: 1 0.96;
-  transition: scale var(--duration-normal) var(--ease-in-out) var(--cascade-delay, 0ms);
+  transition: scale var(--duration-normal) var(--ease-in-out);
 }
 
 .finding-card[data-expanded="true"] .finding-card__details-inner {
@@ -331,8 +337,10 @@
   text-decoration: none;
 }
 
-.finding-card__hook:hover {
-  background: var(--paper-sunk);
+@media (hover: hover) and (pointer: fine) {
+  .finding-card__hook:hover {
+    background: var(--paper-sunk);
+  }
 }
 
 .finding-card__stamp {
@@ -505,7 +513,7 @@
   visibility: hidden;
   opacity: 0;
   transform: translateY(4px);
-  transform-origin: var(--origin-x, 0%) var(--origin-y, 0%);
+  transform-origin: 0% 0%;
   scale: 0.96;
   transition:
     opacity var(--duration-fast) var(--ease-out),
@@ -539,9 +547,11 @@
 @keyframes finding-card-settle {
   from {
     opacity: 0;
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
+    transform: none;
   }
 }
 
@@ -568,10 +578,14 @@
     animation: none;
   }
 
-  .finding-card__caret,
-  .finding-card__copied,
   .finding-card__details,
-  .finding-card[data-expanded="false"] .finding-card__details {
+  .finding-card[data-expanded="false"] .finding-card__details,
+  .finding-card__copied,
+  .finding-card__copied[data-visible="true"] {
+    transition: opacity var(--duration-fast) var(--ease-out), visibility 0s linear 0s;
+  }
+
+  .finding-card__details-inner {
     transition: none;
   }
 }
