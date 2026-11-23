@@ -13,6 +13,7 @@ import {
   shortDigest,
 } from "./case-board";
 import { makeElement } from "./dom";
+import { installUniversalPress } from "./origin-motion";
 import { renderGhostDom } from "./ghost-dom";
 import { renderAnalysisDeck } from "./live-analysis";
 import { renderPricePast } from "./price-past";
@@ -96,6 +97,8 @@ async function renderOfflineFixtures(): Promise<HTMLElement> {
 async function main(): Promise<void> {
   const app = document.getElementById("app");
   if (!app) return;
+
+  installUniversalPress();
 
   const masthead = makeElement("header", "case-head");
   const mastheadLeft = makeElement("div", "case-head__left");

@@ -124,6 +124,11 @@
   color: var(--vermilion);
 }
 
+.adapter-trace__summary:active {
+  transform: translateY(1px);
+  scale: 0.98;
+}
+
 .adapter-trace__detail-body {
   max-width: var(--measure);
   margin: 0 0 var(--space-2);

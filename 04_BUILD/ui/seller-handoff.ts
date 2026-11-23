@@ -246,6 +246,15 @@ export function renderHandoffCard(findings: readonly Finding[], fixtureIndex: nu
   status.setAttribute("aria-live", "polite");
   section.append(title, preview, actions, status);
 
+  function flashStatus(): void {
+    status.dataset.flash = "false";
+    void status.offsetWidth;
+    status.dataset.flash = "true";
+    window.setTimeout(() => {
+      status.dataset.flash = "false";
+    }, 150);
+  }
+
   const finalize = async (): Promise<void> => {
     try {
       const source = questions
@@ -270,6 +279,7 @@ export function renderHandoffCard(findings: readonly Finding[], fixtureIndex: nu
   };
 
   retry.addEventListener("click", () => {
+    flashStatus();
     void finalize();
   });
 
@@ -289,6 +299,7 @@ export function renderHandoffCard(findings: readonly Finding[], fixtureIndex: nu
       .map((question) => `${question.number}  ${question.prompt}\nWHY · ${question.why}\nEXHIBIT · ${question.number} ${question.exhibit} · METHOD · ${question.method}\nSOURCE · ${question.source}  ${digestText(question)}`)
       .join("\n\n");
     if (navigator.clipboard) void navigator.clipboard.writeText(text).catch(() => undefined);
+    flashStatus();
     status.textContent = "QUESTIONS COPIED";
     window.setTimeout(() => {
       if (section.dataset.state === "ready") status.textContent = READY_STATUS;

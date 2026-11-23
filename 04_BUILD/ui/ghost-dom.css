@@ -164,6 +164,10 @@
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
+.ghost-annotation:active {
+  scale: 0.98;
+}
+
 .ghost-annotation:active::after {
   opacity: 0.08;
 }

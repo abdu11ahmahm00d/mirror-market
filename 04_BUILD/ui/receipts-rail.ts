@@ -71,8 +71,10 @@ export function renderReceiptsRail(findings: readonly Finding[], keyBase = 0): H
       void navigator.clipboard.writeText(digests.join("\n")).catch(() => undefined);
     }
     status.textContent = `DIGESTS COPIED (${digests.length})`;
+    status.dataset.flash = "true";
     window.setTimeout(() => {
       status.textContent = "";
+      status.dataset.flash = "false";
     }, 250);
   });
 

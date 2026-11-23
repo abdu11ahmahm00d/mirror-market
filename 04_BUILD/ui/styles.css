@@ -99,6 +99,13 @@ button {
   font: inherit;
 }
 
+button,
+summary,
+[role="button"],
+.ghost-annotation {
+  transform-origin: var(--origin-x, 50%) var(--origin-y, 50%);
+}
+
 a {
   color: var(--vermilion);
 }
@@ -435,6 +442,20 @@ a {
   *::after {
     transition-duration: 0ms !important;
     animation-duration: 0ms !important;
+  }
+
+  button,
+  summary,
+  [role="button"],
+  .ghost-annotation,
+  .finding-card__details-inner,
+  .finding-card__copied,
+  .evidence-ledger__status,
+  .status-line[data-state="loading"]::after,
+  .mode-switch__button::before,
+  .price-past__well,
+  .seller-handoff__status {
+    scale: none !important;
   }
 
   .verdict-stamp {

@@ -13,6 +13,8 @@
 }
 
 .mode-switch__button {
+  position: relative;
+  isolation: isolate;
   min-height: var(--touch-target);
   padding: var(--space-2) var(--space-4);
   border: 1px solid transparent;
@@ -24,7 +26,28 @@
   font-weight: var(--weight-bold);
   letter-spacing: 0.1em;
   cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+  transform-origin: var(--origin-x, 50%) var(--origin-y, 50%);
+  transition: color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.mode-switch__button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid var(--rule-control);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  opacity: 0;
+  scale: 0.96;
+  transform-origin: var(--origin-x, 50%) var(--origin-y, 50%);
+  transition: opacity var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out);
+  pointer-events: none;
+}
+
+.mode-switch__button[aria-pressed="true"]::before {
+  opacity: 1;
+  scale: 1;
 }
 
 .mode-switch__button:hover {
@@ -33,11 +56,10 @@
 
 .mode-switch__button:active {
   transform: translateY(1px);
+  scale: 0.98;
 }
 
 .mode-switch__button[aria-pressed="true"] {
-  background: var(--paper);
-  border-color: var(--rule-control);
   color: var(--ink);
 }
 
@@ -145,6 +167,7 @@
 
 .paste-form__submit:active:not(:disabled) {
   transform: translateY(1px);
+  scale: 0.98;
 }
 
 .paste-form__submit:disabled {
@@ -175,7 +198,9 @@
   left: 0;
   height: 2px;
   background: linear-gradient(90deg, transparent, var(--vermilion), transparent);
+  transform-origin: var(--origin-x, 0%) var(--origin-y, 0%);
   transform: translateX(-100%);
+  scale: 0.96 1;
   animation: status-line-sweep calc(var(--duration-slow) * 3) linear infinite;
   pointer-events: none;
 }
@@ -183,9 +208,11 @@
 @keyframes status-line-sweep {
   from {
     transform: translateX(-100%);
+    scale: 0.96 1;
   }
   to {
     transform: translateX(100%);
+    scale: 1 1;
   }
 }
 
@@ -293,6 +320,7 @@
   .status-line[data-state="loading"]::after {
     animation: none;
     transform: none;
+    scale: none;
     background: var(--vermilion);
     opacity: 0.4;
   }
