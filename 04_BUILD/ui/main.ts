@@ -1,0 +1,71 @@
+import { KnowledgeState, type Finding } from "../contracts/evidence";
+import { FIXTURES } from "../fixtures";
+import type { ListingSnapshot } from "../signals/photo-reuse";
+import { SIGNALS } from "../signals/registry";
+import { makeElement } from "./dom";
+import { renderReceiptsRail } from "./receipts-rail";
+
+const ATTENTION_LABEL: Record<KnowledgeState, string> = {
+  [KnowledgeState.Known]: "OBSERVED",
+  [KnowledgeState.Unknown]: "UNKNOWN",
+  [KnowledgeState.Contradictory]: "CONTRADICTORY",
+};
+
+function attentionRank(state: KnowledgeState): number {
+  if (state === KnowledgeState.Contradictory) return 2;
+  if (state === KnowledgeState.Unknown) return 1;
+  return 0;
+}
+
+function dominantState(findings: readonly Finding[]): KnowledgeState {
+  return findings.reduce<KnowledgeState>(
+    (highest, finding) =>
+      attentionRank(finding.knowledge) > attentionRank(highest) ? finding.knowledge : highest,
+    KnowledgeState.Known
+  );
+}
+
+function renderFixture(
+  snapshot: ListingSnapshot,
+  findings: readonly Finding[],
+  index: number
+): HTMLElement {
+  const section = makeElement("section", "fixture");
+  const fixtureId = `SOURCE · FIXTURE ${String(index + 1).padStart(2, "0")} · ${snapshot.provenance} · SYNTHETIC`;
+  const head = makeElement("header", "fixture__head");
+  head.append(makeElement("p", "fixture__id", fixtureId));
+
+  const dominant = dominantState(findings);
+  const attention = makeElement("span", "attention", `ATTENTION · ${ATTENTION_LABEL[dominant]}`);
+  attention.dataset.state = dominant;
+  const scope = makeElement("div", "fixture__scope");
+  scope.append(
+    makeElement("span", "fixture__scope-item", "SCOPE · PHOTO-REUSE SIGNAL"),
+    makeElement("span", "fixture__scope-item", "ANALYSIS LOCAL · NOT A VERDICT"),
+    attention
+  );
+
+  section.append(head, scope, renderReceiptsRail(findings));
+  return section;
+}
+
+async function main(): Promise<void> {
+  const app = document.getElementById("app");
+  if (!app) return;
+
+  const masthead = makeElement("header", "masthead");
+  masthead.append(
+    makeElement("span", "masthead__brand", "MIRROR MARKET"),
+    makeElement("span", "masthead__note", "EVIDENCE X-RAY · NO VERDICT · LABELLED SYNTHETIC FIXTURES")
+  );
+
+  const page = makeElement("main", "page");
+  page.append(masthead);
+  for (const [index, snapshot] of FIXTURES.entries()) {
+    const findings = await SIGNALS[0].evaluate(snapshot);
+    page.append(renderFixture(snapshot, [findings], index));
+  }
+  app.append(page);
+}
+
+void main();
