@@ -6,6 +6,7 @@ import { makeElement } from "./dom";
 import { renderGhostDom } from "./ghost-dom";
 import { renderPricePast } from "./price-past";
 import { renderReceiptsRail } from "./receipts-rail";
+import { renderHandoffCard } from "./seller-handoff";
 
 const ATTENTION_LABEL: Record<KnowledgeState, string> = {
   [KnowledgeState.Known]: "OBSERVED",
@@ -49,7 +50,7 @@ function renderFixture(
 
   const analysis = makeElement("div", "analysis-grid");
   analysis.append(renderGhostDom(snapshot.listingId), renderReceiptsRail(findings));
-  section.append(head, scope, analysis);
+  section.append(head, scope, analysis, renderHandoffCard(findings, index));
   return section;
 }
 

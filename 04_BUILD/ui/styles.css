@@ -46,6 +46,7 @@
   --radius-sm: 4px;
   --full: 9999px;
   --shadow-sm: 0 1px 2px oklch(0.22 0.015 250 / 0.06);
+  --shadow-md: 0 4px 12px -4px oklch(0.22 0.015 250 / 0.12);
   --duration-fast: 150ms;
   --duration-normal: 250ms;
   --duration-slow: 400ms;
