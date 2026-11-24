@@ -3,8 +3,7 @@ import { KnowledgeState, type Finding } from "../contracts/evidence";
 import { decodeConfidence, decodeKnowledge } from "../contracts/evidence-vocabulary";
 import { makeElement } from "./dom";
 import { icon, SIGNAL_ICON } from "./icons";
-import { beginLoading } from "./loading-gate";
-import { orb } from "./orb";
+import { runInFlight } from "./in-flight-action";
 
 interface ExhibitCopy {
   readonly title: string;
@@ -213,6 +212,7 @@ export function renderFindingCard(
   copied.setAttribute("aria-hidden", "true");
   const live = makeElement("span", "sr-only");
   live.setAttribute("aria-live", "polite");
+  live.setAttribute("data-inflight-text", "");
 
   const digestLine = makeElement("div", "finding-card__digest-line");
   const digestMeta = makeElement(
@@ -224,43 +224,35 @@ export function renderFindingCard(
   article.append(makeElement("hr", "finding-card__rule"), digestLine);
 
   digest.addEventListener("click", () => {
-    const gate = beginLoading(digestLine, {
-      orb: orb("paper", 40),
-      status: live,
-      loadingText: "COPYING…",
-      mount: (element) => digestLine.prepend(element),
-    });
-    if (hasBytes && navigator.clipboard) {
-      void navigator.clipboard.writeText(finding.digest).catch(() => undefined);
-    }
-    gate.settle("COPIED", () => {
+    void (async () => {
+      await runInFlight(digestLine, "COPY", async () => {
+        if (hasBytes && navigator.clipboard) {
+          void navigator.clipboard.writeText(finding.digest).catch(() => undefined);
+        }
+        return { status: "COPIED" };
+      });
       copied.dataset.visible = "true";
       window.setTimeout(() => {
         copied.dataset.visible = "false";
       }, 250);
-    });
+    })();
   });
 
   if (unknown) {
     const checking = makeElement("div", "finding-card__checking");
     const checkingText = makeElement("p", "finding-card__checking-text", "CHECKING SOURCE…");
     const checkingLive = makeElement("p", "sr-only");
-    const checkingOrb = orb("paper", 40);
     checkingLive.setAttribute("aria-live", "polite");
-    checking.append(checkingOrb, checkingText);
-    article.append(checking, checkingLive);
-    const gate = beginLoading(article, {
-      orb: checkingOrb,
-      status: checkingLive,
-      loadingText: "CHECKING SOURCE…",
-      mount: () => {
-        article.dataset.checking = "true";
-      },
-    });
-    gate.settle("UNKNOWN · SOURCE CHECK COMPLETE", () => {
+    checkingLive.setAttribute("data-inflight-text", "");
+    checking.setAttribute("data-inflight-mount", "");
+    checking.append(checkingText, checkingLive);
+    article.append(checking);
+    article.dataset.checking = "true";
+    void (async () => {
+      await runInFlight(article, "CHECK_SOURCE", async () => ({ status: "UNKNOWN · SOURCE CHECK COMPLETE" }));
       article.dataset.checking = "false";
       checking.remove();
-    });
+    })();
   }
 
   return article;

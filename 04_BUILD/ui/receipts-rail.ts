@@ -2,8 +2,7 @@ import { KnowledgeState, type Finding } from "../contracts/evidence";
 import { makeElement } from "./dom";
 import { renderFindingCard } from "./finding-card";
 import { icon } from "./icons";
-import { beginLoading } from "./loading-gate";
-import { orb } from "./orb";
+import { runInFlight } from "./in-flight-action";
 
 function skeletonCard(): HTMLElement {
   const card = makeElement("div", "evidence-ledger__skeleton");
@@ -25,6 +24,7 @@ export function renderReceiptsRail(findings: readonly Finding[], keyBase = 0): H
   const rail = makeElement("section", "evidence-ledger");
   rail.setAttribute("role", "region");
   rail.setAttribute("aria-label", "Evidence ledger");
+  rail.setAttribute("data-inflight-scope", "");
   rail.tabIndex = 0;
 
   const head = makeElement("div", "evidence-ledger__head");
@@ -41,6 +41,8 @@ export function renderReceiptsRail(findings: readonly Finding[], keyBase = 0): H
   const statusText = makeElement("span", "evidence-ledger__status-text");
   status.append(statusText);
   status.setAttribute("aria-live", "polite");
+  status.setAttribute("data-inflight-mount", "");
+  statusText.setAttribute("data-inflight-text", "");
   const actions = makeElement("div", "evidence-ledger__actions");
   const expandAll = makeElement("button", "ledger-button");
   const expandLabel = makeElement("span", "", " EXPAND ALL");
@@ -72,21 +74,14 @@ export function renderReceiptsRail(findings: readonly Finding[], keyBase = 0): H
   }
   cards.append(skeletonCard(), skeletonCard(), skeletonCard());
   cards.append(...items);
-  const buildGate = beginLoading(rail, {
-    orb: orb("paper", 48),
-    status: statusText,
-    loadingText: "BUILDING RECEIPTS…",
-    mount: (element) => {
-      status.prepend(element);
-      status.dataset.loading = "true";
-    },
-  });
-  buildGate.settle("", () => {
+  status.dataset.loading = "true";
+  void (async () => {
+    await runInFlight(rail, "BUILD_RECEIPTS", async () => ({ status: "" }));
     status.dataset.loading = "false";
     for (const skeleton of cards.querySelectorAll<HTMLElement>(".evidence-ledger__skeleton")) {
       skeleton.remove();
     }
-  });
+  })();
 
   expandAll.addEventListener("click", () => {
     const toggles = cards.querySelectorAll<HTMLButtonElement>(".finding-card__toggle");
@@ -106,22 +101,19 @@ export function renderReceiptsRail(findings: readonly Finding[], keyBase = 0): H
     const digests = [...cards.querySelectorAll<HTMLElement>(".finding-card__digest")].map(
       (button) => button.title === "NO SOURCE BYTES" ? "sha256: — (no source bytes)" : `sha256:${button.title}`
     );
-    const gate = beginLoading(copyAll, {
-      orb: orb("paper", 40),
-      status: statusText,
-      loadingText: "COPYING…",
-      mount: (element) => copyAll.prepend(element),
-    });
-    if (navigator.clipboard && digests.length > 0) {
-      void navigator.clipboard.writeText(digests.join("\n")).catch(() => undefined);
-    }
-    gate.settle(`DIGESTS COPIED (${digests.length})`, () => {
+    void (async () => {
+      await runInFlight(copyAll, "COPY", async () => {
+        if (navigator.clipboard && digests.length > 0) {
+          void navigator.clipboard.writeText(digests.join("\n")).catch(() => undefined);
+        }
+        return { status: `DIGESTS COPIED (${digests.length})` };
+      });
       status.dataset.flash = "true";
       window.setTimeout(() => {
         statusText.textContent = "";
         status.dataset.flash = "false";
       }, 250);
-    });
+    })();
   });
 
   rail.append(head, actions, status, cards);

@@ -50,7 +50,7 @@
 }
 
 .fluid-orb[data-phase="enter"] {
-  transform-origin: 50% 50%;
+  transform-origin: var(--origin-x, 50%) var(--origin-y, 50%);
   animation: orb-enter var(--duration-normal) var(--ease-out) both;
 }
 

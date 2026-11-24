@@ -12,8 +12,7 @@ import {
 } from "./case-board";
 import { makeElement } from "./dom";
 import { icon, statusIcon } from "./icons";
-import { beginLoading } from "./loading-gate";
-import { orb } from "./orb";
+import { runInFlight } from "./in-flight-action";
 import { renderReceiptsRail } from "./receipts-rail";
 
 type Mode = "live" | "offline";
@@ -139,12 +138,12 @@ function statusKey(state: StatusState): string {
   return "RESERVED";
 }
 
-function setStatus(host: HTMLElement, state: StatusState, text: string): void {
+function setStatus(host: HTMLElement, state: StatusState, text?: string): void {
   host.dataset.state = state;
   const iconHost = host.querySelector<HTMLElement>(".status-line__icon");
   const textHost = host.querySelector<HTMLElement>(".status-line__text");
   if (iconHost) iconHost.replaceChildren(statusIcon(statusKey(state)));
-  if (textHost) textHost.textContent = text;
+  if (textHost && text !== undefined) textHost.textContent = text;
 }
 
 export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElement {
@@ -160,6 +159,8 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
   const offlineLabel = makeElement("span", "mode-switch__label", "OFFLINE FIXTURES");
   liveLabel.setAttribute("aria-live", "polite");
   offlineLabel.setAttribute("aria-live", "polite");
+  liveLabel.setAttribute("data-inflight-text", "");
+  offlineLabel.setAttribute("data-inflight-text", "");
   const liveIcon = icon("mode-live", 16, 2, "mode-switch__icon");
   const offlineIcon = icon("mode-offline", 16, 1.5, "mode-switch__icon");
   liveButton.append(liveIcon, liveLabel);
@@ -220,6 +221,9 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
   status.id = "paste-status";
   status.dataset.state = "idle";
   status.setAttribute("aria-live", "polite");
+  status.setAttribute("data-inflight-scope", "");
+  statusText.setAttribute("data-inflight-text", "");
+  statusIconHost.setAttribute("data-inflight-glyph", "");
 
   const results = makeElement("div", "deck__results");
 
@@ -254,41 +258,33 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
     }
 
     const label = sourceInput.value.trim();
-    const loadingText = "ANALYZING · PLEASE WAIT · ADAPTER TRACE WILL BE FILED";
+    const readyText = "ANALYSIS FILED · NOT A VERDICT · UNKNOWN REMAINS FIRST-CLASS";
+    const errorText = "ANALYSIS FAILED · NO FINDINGS TO SHOW · ENTRY RETAINED";
     submit.disabled = true;
     results.replaceChildren();
-    setStatus(status, "loading", loadingText);
-    const gate = beginLoading(status, {
-      orb: orb("field", 48),
-      status: statusText,
-      loadingText,
-      mount: (element) => status.prepend(element),
+    status.dataset.state = "loading";
+    let result: HTMLElement | undefined;
+    let errorBox: HTMLElement | undefined;
+    await runInFlight(status, "ANALYZE", async () => {
+      try {
+        const response = await fetch(ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rawText, ...(label.length > 0 ? { sourceLabel: label } : {}) }),
+        });
+        if (!response.ok) throw new Error(await errorDetail(response));
+        const payload = (await response.json()) as AnalyzeResponse;
+        result = await renderLiveResult(payload, label.length > 0 ? label : "PASTED LISTING TEXT");
+        return { status: readyText, glyph: "OK" };
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "The request failed before any adapter was called.";
+        errorBox = renderError("ANALYSIS UNAVAILABLE", detail);
+        return { status: errorText, glyph: "ERROR" };
+      }
     });
-    try {
-      const response = await fetch(ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rawText, ...(label.length > 0 ? { sourceLabel: label } : {}) }),
-      });
-      if (!response.ok) throw new Error(await errorDetail(response));
-      const payload = (await response.json()) as AnalyzeResponse;
-      const result = await renderLiveResult(payload, label.length > 0 ? label : "PASTED LISTING TEXT");
-      const readyText = "ANALYSIS FILED · NOT A VERDICT · UNKNOWN REMAINS FIRST-CLASS";
-      gate.settle(readyText, () => {
-        results.replaceChildren(result);
-        setStatus(status, "ready", readyText);
-        submit.disabled = false;
-      });
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : "The request failed before any adapter was called.";
-      const errorBox = renderError("ANALYSIS UNAVAILABLE", detail);
-      const errorText = "ANALYSIS FAILED · NO FINDINGS TO SHOW · ENTRY RETAINED";
-      gate.settle(errorText, () => {
-        results.replaceChildren(errorBox);
-        setStatus(status, "error", errorText);
-        submit.disabled = false;
-      });
-    }
+    results.replaceChildren(...(result ? [result] : errorBox ? [errorBox] : []));
+    setStatus(status, result ? "ready" : "error");
+    submit.disabled = false;
   }
 
   let offlineBuilt = false;
@@ -311,16 +307,8 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
     setMode(mode);
     const live = mode === "live";
     const button = live ? liveButton : offlineButton;
-    const label = live ? liveLabel : offlineLabel;
     const original = live ? "LIVE API" : "OFFLINE FIXTURES";
-    const loadingText = live ? "SWITCHING TO LIVE API…" : "SWITCHING TO OFFLINE FIXTURES…";
-    const gate = beginLoading(button, {
-      orb: orb("field", 40),
-      status: label,
-      loadingText,
-      mount: (element) => button.prepend(element),
-    });
-    gate.settle(original);
+    void runInFlight(button, live ? "SWITCH_TO_LIVE" : "SWITCH_TO_OFFLINE", async () => ({ status: original }));
   }
 
   liveButton.addEventListener("click", () => switchMode("live"));

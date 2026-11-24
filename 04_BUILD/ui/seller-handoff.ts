@@ -2,8 +2,7 @@ import "./seller-handoff.css";
 import { KnowledgeState, sha256Digest, type Finding } from "../contracts/evidence";
 import { makeElement } from "./dom";
 import { icon, statusIcon } from "./icons";
-import { beginLoading } from "./loading-gate";
-import { orb } from "./orb";
+import { runInFlight } from "./in-flight-action";
 
 const PAGE_SIZE = 6;
 const SILENCE = "Silence is not evidence.";
@@ -213,6 +212,7 @@ export function renderHandoffCard(findings: readonly Finding[], fixtureIndex: nu
 
   const section = makeElement("section", "seller-handoff");
   section.dataset.state = "generating";
+  section.setAttribute("data-inflight-scope", "");
 
   const title = makeElement("h2", "seller-handoff__title", "QUESTIONS FOR THE SELLER");
   const preview = makeElement("div", "seller-handoff__preview");
@@ -225,6 +225,7 @@ export function renderHandoffCard(findings: readonly Finding[], fixtureIndex: nu
   const preparing = makeElement("p", "seller-handoff__preparing", "PREPARING…");
   const progress = makeElement("div", "seller-handoff__progress");
   const orbHost = makeElement("div", "seller-handoff__orb");
+  orbHost.setAttribute("data-inflight-mount", "");
   preview.append(orbHost, preparing, progress);
 
   const cards = grouped.map((group, index) =>
@@ -252,6 +253,7 @@ export function renderHandoffCard(findings: readonly Finding[], fixtureIndex: nu
   const status = makeElement("p", "seller-handoff__status");
   const statusIconHost = makeElement("span", "seller-handoff__status-icon");
   const statusText = makeElement("span", "seller-handoff__status-text", "PREPARING…");
+  statusText.setAttribute("data-inflight-text", "");
   statusIconHost.append(statusIcon("UNKNOWN"));
   status.append(statusIconHost, statusText);
   status.setAttribute("role", "status");
@@ -272,42 +274,36 @@ export function renderHandoffCard(findings: readonly Finding[], fixtureIndex: nu
     }, 150);
   }
 
-  function previewGate(): ReturnType<typeof beginLoading> {
-    return beginLoading(preview, {
-      orb: orb("paper", 64),
-      status: statusText,
-      loadingText: "PREPARING…",
-      mount: (element) => orbHost.append(element),
-    });
-  }
-
   const finalize = async (): Promise<void> => {
-    const gate = previewGate();
-    try {
-      const source = questions
-        .map((question) => `${question.number}|${question.prompt}|${question.why}|${question.source}|${question.digest}`)
-        .join("\n");
-      const digest = await sha256Digest(source);
-      for (const card of cards) {
-        for (const node of card.querySelectorAll<HTMLElement>(".handoff-card__bundle-digest")) {
-          node.textContent = digest;
+    const errorText = "DOCUMENT COULD NOT BE GENERATED. RETRY.";
+    let failed = false;
+    await runInFlight(preview, "PREPARE", async () => {
+      try {
+        const source = questions
+          .map((question) => `${question.number}|${question.prompt}|${question.why}|${question.source}|${question.digest}`)
+          .join("\n");
+        const digest = await sha256Digest(source);
+        for (const card of cards) {
+          for (const node of card.querySelectorAll<HTMLElement>(".handoff-card__bundle-digest")) {
+            node.textContent = digest;
+          }
         }
+        return { status: READY_STATUS, glyph: "OK" };
+      } catch {
+        failed = true;
+        return { status: errorText, glyph: "ERROR" };
       }
-      gate.settle(READY_STATUS, () => {
-        section.dataset.state = "ready";
-        preview.removeAttribute("aria-busy");
-        preparing.remove();
-        progress.remove();
-        download.disabled = false;
-        setStatusText(READY_STATUS, "OK");
-      });
-    } catch {
-      const errorText = "DOCUMENT COULD NOT BE GENERATED. RETRY.";
-      gate.settle(errorText, () => {
-        section.dataset.state = "error";
-        setStatusText(errorText, "ERROR");
-      });
+    });
+    if (failed) {
+      section.dataset.state = "error";
+      setStatusText(errorText, "ERROR");
+      return;
     }
+    section.dataset.state = "ready";
+    preparing.remove();
+    progress.remove();
+    download.disabled = false;
+    setStatusText(READY_STATUS, "OK");
   };
 
   retry.addEventListener("click", () => {
@@ -316,36 +312,34 @@ export function renderHandoffCard(findings: readonly Finding[], fixtureIndex: nu
   });
 
   download.addEventListener("click", () => {
-    const gate = previewGate();
-    const html = standaloneHtml(cards, fixtureLabel);
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = makeElement("a", "");
-    anchor.href = url;
-    anchor.download = `mirror-market-fixture-${String(fixtureIndex + 1).padStart(2, "0")}-handoff.html`;
-    anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    gate.settle(READY_STATUS);
+    void runInFlight(preview, "PREPARE", async () => {
+      const html = standaloneHtml(cards, fixtureLabel);
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = makeElement("a", "");
+      anchor.href = url;
+      anchor.download = `mirror-market-fixture-${String(fixtureIndex + 1).padStart(2, "0")}-handoff.html`;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return { status: READY_STATUS };
+    });
   });
 
   copy.addEventListener("click", () => {
-    const gate = beginLoading(copy, {
-      orb: orb("paper", 40),
-      status: statusText,
-      loadingText: "COPYING…",
-      mount: (element) => copy.prepend(element),
-    });
-    const text = questions
-      .map((question) => `${question.number}  ${question.prompt}\nWHY · ${question.why}\nEXHIBIT · ${question.number} ${question.exhibit} · METHOD · ${question.method}\nSOURCE · ${question.source}  ${digestText(question)}`)
-      .join("\n\n");
-    if (navigator.clipboard) void navigator.clipboard.writeText(text).catch(() => undefined);
-    gate.settle("QUESTIONS COPIED", () => {
+    void (async () => {
+      await runInFlight(copy, "COPY", async () => {
+        const text = questions
+          .map((question) => `${question.number}  ${question.prompt}\nWHY · ${question.why}\nEXHIBIT · ${question.number} ${question.exhibit} · METHOD · ${question.method}\nSOURCE · ${question.source}  ${digestText(question)}`)
+          .join("\n\n");
+        if (navigator.clipboard) void navigator.clipboard.writeText(text).catch(() => undefined);
+        return { status: "QUESTIONS COPIED", glyph: "OK" };
+      });
       flashStatus();
       setStatusText("QUESTIONS COPIED", "OK");
       window.setTimeout(() => {
         if (section.dataset.state === "ready") setStatusText(READY_STATUS, "OK");
       }, 250);
-    });
+    })();
   });
 
   print.addEventListener("click", () => {
