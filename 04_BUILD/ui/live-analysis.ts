@@ -1,5 +1,5 @@
 import "./live-analysis.css";
-import { ConfidenceLevel, KnowledgeState, sha256Digest, type Finding } from "../contracts/evidence";
+import { ConfidenceLevel, KnowledgeState, type Finding } from "../contracts/evidence";
 import { decodeConfidence, decodeKnowledge } from "../contracts/evidence-vocabulary";
 import type { AnalyzeResponse } from "../server/schemas";
 import { renderAdapterTrace } from "./adapter-trace";
@@ -8,8 +8,8 @@ import {
   renderDocket,
   renderIntakeMemo,
   renderScopeBand,
-  shortDigest,
 } from "./case-board";
+import { caseDigest, filingStamp, shortDigest } from "./case-record";
 import { makeElement } from "./dom";
 import { icon, statusIcon } from "./icons";
 import { runInFlight } from "./in-flight-action";
@@ -59,20 +59,14 @@ function renderVocabularyIssues(payload: AnalyzeResponse): HTMLElement | undefin
   return box;
 }
 
-async function caseDigest(payload: AnalyzeResponse): Promise<string> {
-  return sha256Digest(
-    [
-      payload.snapshot.provenance,
-      payload.snapshot.listingId,
-      ...payload.findings.map((finding) => `${finding.source.name}:${finding.digest}`),
-    ].join("|")
-  );
-}
-
 async function renderLiveResult(payload: AnalyzeResponse, sourceLabel: string): Promise<HTMLElement> {
   const findings = payload.findings.map(toFinding);
   const unknowns = findings.filter((finding) => finding.knowledge === KnowledgeState.Unknown).length;
-  const digest = await caseDigest(payload);
+  const digest = await caseDigest(
+    payload.snapshot.provenance,
+    payload.snapshot.listingId,
+    payload.findings.map((finding) => ({ sourceName: finding.source.name, digest: finding.digest }))
+  );
   const section = makeElement("section", "live-result case-board");
   section.setAttribute("aria-label", "Live analysis result");
 
@@ -80,7 +74,7 @@ async function renderLiveResult(payload: AnalyzeResponse, sourceLabel: string): 
   head.append(
     makeElement("p", "live-result__id", "ARCHIVE RECORD · LIVE ANALYSIS RESULT"),
     renderDocket([
-      "FILED LOCAL 2026-11-23",
+      filingStamp(),
       `SOURCE · ${sourceLabel}`,
       "LIVE API RESPONSE",
       `SNAPSHOT · ${payload.snapshot.provenance}`,

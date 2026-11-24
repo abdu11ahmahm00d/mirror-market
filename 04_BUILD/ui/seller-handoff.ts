@@ -1,5 +1,6 @@
 import "./seller-handoff.css";
-import { KnowledgeState, sha256Digest, type Finding } from "../contracts/evidence";
+import { KnowledgeState, type Finding } from "../contracts/evidence";
+import { digestOf } from "./case-record";
 import { makeElement } from "./dom";
 import { icon, statusIcon } from "./icons";
 import { runInFlight } from "./in-flight-action";
@@ -282,7 +283,7 @@ export function renderHandoffCard(findings: readonly Finding[], fixtureIndex: nu
         const source = questions
           .map((question) => `${question.number}|${question.prompt}|${question.why}|${question.source}|${question.digest}`)
           .join("\n");
-        const digest = await sha256Digest(source);
+        const digest = await digestOf(source);
         for (const card of cards) {
           for (const node of card.querySelectorAll<HTMLElement>(".handoff-card__bundle-digest")) {
             node.textContent = digest;

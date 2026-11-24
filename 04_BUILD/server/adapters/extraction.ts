@@ -111,16 +111,28 @@ export function claimsFor(
   };
 }
 
+type ProviderKind = "hf" | "pollinations";
+
+interface ProviderDescriptor {
+  readonly adapter: string;
+  readonly label: string;
+  readonly source: ProviderKind;
+  readonly model: string;
+  readonly contentFor: (ctx: AdapterContext) => Promise<string>;
+}
+
 interface ProviderOutcome {
   readonly adapter: string;
   readonly label: string;
-  readonly source: "hf" | "pollinations";
+  readonly source: ProviderKind;
   readonly model: string;
   readonly claims: ClaimCandidates;
   readonly responseDigest: string;
 }
 
-async function extractFromHf(ctx: AdapterContext, token: string): Promise<ProviderOutcome> {
+async function hfContent(ctx: AdapterContext): Promise<string> {
+  const token = getExtractionToken();
+  if (token === undefined) throw new Error("extraction credential unavailable");
   const client = new InferenceClient(token);
   const response = await client.chatCompletion({
     model: HF_MODEL,
@@ -133,19 +145,10 @@ async function extractFromHf(ctx: AdapterContext, token: string): Promise<Provid
   });
   const content = response?.choices?.[0]?.message?.content;
   if (typeof content !== "string") throw new Error("model returned no textual content");
-  const parsed = parseModelClaims(content);
-  if (parsed === undefined) throw new Error("model output failed claim schema validation");
-  return {
-    adapter: ADAPTER_IDS.extraction,
-    label: LABEL_HF,
-    source: "hf",
-    model: HF_MODEL,
-    claims: claimsFor(parsed, ctx.normalizedText),
-    responseDigest: await sha256Digest(content),
-  };
+  return content;
 }
 
-async function extractFromPollinations(ctx: AdapterContext): Promise<ProviderOutcome> {
+async function pollinationsContent(ctx: AdapterContext): Promise<string> {
   const prompt = `${SYSTEM_PROMPT}\n\n${userPromptFor(ctx.normalizedText)}`;
   const request = new URL(`${ENDPOINTS.pollinationsText}${encodeURIComponent(prompt)}`);
   assertAllowedOutboundUrl(request.toString());
@@ -155,36 +158,58 @@ async function extractFromPollinations(ctx: AdapterContext): Promise<ProviderOut
   if (new TextEncoder().encode(content).byteLength > MAX_RESPONSE_CHARS) {
     throw new Error("pollinations response exceeded cap");
   }
-  const parsed = parseModelClaims(content);
-  if (parsed === undefined) throw new Error("model output failed claim schema validation");
-  return {
+  return content;
+}
+
+const PROVIDERS: readonly ProviderDescriptor[] = [
+  {
+    adapter: ADAPTER_IDS.extraction,
+    label: LABEL_HF,
+    source: "hf",
+    model: HF_MODEL,
+    contentFor: hfContent,
+  },
+  {
     adapter: ADAPTER_IDS.extractionFallback,
     label: LABEL_POLLINATIONS,
     source: "pollinations",
     model: POLLINATIONS_MODEL,
-    claims: claimsFor(parsed, ctx.normalizedText),
-    responseDigest: await sha256Digest(content),
-  };
+    contentFor: pollinationsContent,
+  },
+];
+
+async function attempt(
+  provider: ProviderDescriptor,
+  ctx: AdapterContext
+): Promise<ProviderOutcome | undefined> {
+  try {
+    const content = await provider.contentFor(ctx);
+    const parsed = parseModelClaims(content);
+    if (parsed === undefined) return undefined;
+    return {
+      adapter: provider.adapter,
+      label: provider.label,
+      source: provider.source,
+      model: provider.model,
+      claims: claimsFor(parsed, ctx.normalizedText),
+      responseDigest: await sha256Digest(content),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+async function firstOutcome(ctx: AdapterContext): Promise<ProviderOutcome | undefined> {
+  for (const provider of PROVIDERS) {
+    const outcome = await attempt(provider, ctx);
+    if (outcome !== undefined) return outcome;
+  }
+  return undefined;
 }
 
 export async function extractClaims(ctx: AdapterContext): Promise<AdapterResult> {
   const startedAt: number = Date.now();
-  const token = getExtractionToken();
-  let outcome: ProviderOutcome | undefined;
-  if (token !== undefined) {
-    try {
-      outcome = await extractFromHf(ctx, token);
-    } catch {
-      outcome = undefined;
-    }
-  }
-  if (outcome === undefined) {
-    try {
-      outcome = await extractFromPollinations(ctx);
-    } catch {
-      outcome = undefined;
-    }
-  }
+  const outcome = await firstOutcome(ctx);
   const durationMs = Math.max(0, Date.now() - startedAt);
   if (outcome === undefined) {
     const text = "extraction adapter returned no verifiable data";

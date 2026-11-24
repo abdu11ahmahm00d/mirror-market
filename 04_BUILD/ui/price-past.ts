@@ -1,6 +1,7 @@
 import "./price-past.css";
 import { ConfidenceLevel, KnowledgeState, type Finding } from "../contracts/evidence";
 import { renderChainOfCustody } from "./case-board";
+import { shortDigest } from "./case-record";
 import { makeElement } from "./dom";
 import { renderFindingCard } from "./finding-card";
 import { icon } from "./icons";
@@ -9,10 +10,6 @@ import { isArchived, PRICE_PAST_FIXTURE, type ArchivedSnapshot, type TimelinePoi
 const ARCHIVED_LABEL = "ARCHIVED — NOT CURRENT";
 
 let instance = 0;
-
-function shortDigest(digest: string): string {
-  return `${digest.slice(0, 4)}…${digest.slice(-2)}`;
-}
 
 function money(amount: number): string {
   return `$${amount.toLocaleString("en-US")}`;

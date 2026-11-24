@@ -1,4 +1,4 @@
-import { KnowledgeState, sha256Digest, type Finding } from "../contracts/evidence";
+import { KnowledgeState, type Finding } from "../contracts/evidence";
 import { FIXTURES } from "../fixtures";
 import type { ListingSnapshot } from "../signals/photo-reuse";
 import { ALL_SIGNALS } from "../signals/registry";
@@ -10,8 +10,8 @@ import {
   renderFileChip,
   renderFileTab,
   renderScopeBand,
-  shortDigest,
 } from "./case-board";
+import { caseDigest, filingStamp, shortDigest } from "./case-record";
 import { makeElement } from "./dom";
 import { icon } from "./icons";
 import { installUniversalPress } from "./origin-motion";
@@ -21,16 +21,6 @@ import { renderPricePast } from "./price-past";
 import { renderReceiptsRail } from "./receipts-rail";
 import { renderHandoffCard } from "./seller-handoff";
 
-async function caseDigest(snapshot: ListingSnapshot, findings: readonly Finding[]): Promise<string> {
-  return sha256Digest(
-    [
-      snapshot.provenance,
-      snapshot.listingId,
-      ...findings.map((finding) => `${finding.source.name}:${finding.digest}`),
-    ].join("|")
-  );
-}
-
 async function renderFixture(
   snapshot: ListingSnapshot,
   findings: readonly Finding[],
@@ -39,7 +29,11 @@ async function renderFixture(
 ): Promise<HTMLElement> {
   const section = makeElement("section", "fixture case-board");
   const unknowns = findings.filter((finding) => finding.knowledge === KnowledgeState.Unknown).length;
-  const digest = await caseDigest(snapshot, findings);
+  const digest = await caseDigest(
+    snapshot.provenance,
+    snapshot.listingId,
+    findings.map((finding) => ({ sourceName: finding.source.name, digest: finding.digest }))
+  );
 
   const head = makeElement("header", "fixture__head");
   head.append(
@@ -49,7 +43,7 @@ async function renderFixture(
       `CASE ${String(index + 1).padStart(2, "0")} · ${snapshot.listingId.toUpperCase()}`
     ),
     renderDocket([
-      "FILED LOCAL 2026-11-23",
+      filingStamp(),
       `SOURCE · FIXTURE ${String(index + 1).padStart(2, "0")} · ${snapshot.provenance} · SYNTHETIC`,
       `SNAPSHOT · ${snapshot.listingId}`,
       `sha256:${shortDigest(digest)} · CASE RECORD`,
@@ -121,7 +115,7 @@ async function main(): Promise<void> {
     icon("brand"),
     mastheadStamp,
     renderDocket([
-      "FILED LOCAL 2026-11-23",
+      filingStamp(),
       "SOURCE · LIVE PASTE OR LABELLED FIXTURE",
       "FOUR SIGNALS · FOUR ADAPTERS",
     ]),

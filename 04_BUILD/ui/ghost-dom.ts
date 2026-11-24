@@ -1,13 +1,10 @@
 import "./ghost-dom.css";
+import { shortDigest } from "./case-record";
 import { makeElement } from "./dom";
 import { icon } from "./icons";
 import { TRUTH_GLYPH, truthMapFor, type TruthAnnotation, type TruthKind } from "./truth-map";
 
 let instance = 0;
-
-function shortDigest(digest: string): string {
-  return `${digest.slice(0, 4)}…${digest.slice(-2)}`;
-}
 
 function ariaLabelFor(annotation: TruthAnnotation): string {
   const base = `${annotation.kind}: ${annotation.field}, ${annotation.visible}. ${annotation.truth}.`;

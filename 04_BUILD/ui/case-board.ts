@@ -1,11 +1,7 @@
 import "./case-board.css";
+import { filingStamp, shortDigest } from "./case-record";
 import { makeElement } from "./dom";
 import { icon } from "./icons";
-
-export function shortDigest(digest: string): string {
-  if (digest.trim().length === 0) return "— (no source bytes)";
-  return `${digest.slice(0, 4)}…${digest.slice(-2)}`;
-}
 
 export function renderFileChip(): HTMLElement {
   const chip = makeElement("span", "file-chip");
@@ -59,7 +55,7 @@ export function renderScopeBand(
   const docket = makeElement(
     "p",
     "scope-band__docket",
-    `CASE 01 · ${listingId.toUpperCase()} · FILED LOCAL 2026-11-23 · sha256:${shortDigest(digest)} · SOURCE ORDER PRESERVED`
+    `CASE 01 · ${listingId.toUpperCase()} · ${filingStamp()} · sha256:${shortDigest(digest)} · SOURCE ORDER PRESERVED`
   );
 
   band.append(stamp, body, docket);
@@ -124,7 +120,7 @@ export function renderChainOfCustody(exhibits: number, unknowns: number): HTMLEl
     makeElement(
       "p",
       "",
-      "ANALYSIS LOCAL · 2026-11-23 · no account required · no verdict issued · NOT A GUARANTEE"
+      `${filingStamp("analysis")} · no account required · no verdict issued · NOT A GUARANTEE`
     )
   );
   return footer;

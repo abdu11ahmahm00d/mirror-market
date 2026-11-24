@@ -14,6 +14,7 @@ import {
   KnowledgeState,
   sha256Digest,
 } from "../../contracts/evidence";
+import { ADAPTER_IDS } from "../../contracts/adapter-trace";
 import type { AdapterContext, ClaimCandidates } from "../adapters";
 import { ENDPOINTS, isAllowedOutboundUrl } from "../config";
 import { evaluatePhotoReuse, type ListingSnapshot } from "../../signals/photo-reuse";
@@ -297,5 +298,46 @@ describe("extraction provider fallback", () => {
     expect(new URL(ENDPOINTS.pollinationsText).hostname).toBe("text.pollinations.ai");
     expect(isAllowedOutboundUrl(url)).toBe(true);
     expect(isAllowedOutboundUrl("https://evil.example.com/")).toBe(false);
+  });
+});
+
+describe("extraction provider identity", () => {
+  it("I1_primary_success_files_hf_identity", async () => {
+    getExtractionTokenMock.mockReturnValue("test-token");
+    chatCompletion.mockResolvedValue({
+      choices: [{ message: { content: '{"accountAgeDays":5}' } }],
+    });
+    stubFetch('{"accountAgeDays":9}');
+    const result = await extractClaims(EXTRACT_CTX);
+    expect(result.adapter).toBe(ADAPTER_IDS.extraction);
+    expect(result.adapter).toBe("live:hf-extraction");
+    expect(result.trace.adapter).toBe(ADAPTER_IDS.extraction);
+    expect(result.trace.status).toBe("ok");
+    expect(result.receipt.source.name).toContain(`live:hf:${HF_MODEL}@`);
+  });
+
+  it("I2_fallback_success_files_pollinations_identity", async () => {
+    getExtractionTokenMock.mockReturnValue(undefined);
+    stubFetch('{"accountAgeDays":5}');
+    const result = await extractClaims(EXTRACT_CTX);
+    expect(result.adapter).toBe(ADAPTER_IDS.extractionFallback);
+    expect(result.adapter).toBe("live:pollinations-extraction");
+    expect(result.trace.adapter).toBe(ADAPTER_IDS.extractionFallback);
+    expect(result.trace.status).toBe("ok");
+    expect(result.receipt.source.name).toContain("live:pollinations:");
+  });
+
+  it("I3_both_fail_files_fallback_identity", async () => {
+    getExtractionTokenMock.mockReturnValue("test-token");
+    chatCompletion.mockRejectedValue(new Error("402"));
+    const fetchMock = vi.fn(async () => Promise.reject(new Error("offline")));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await extractClaims(EXTRACT_CTX);
+    expect(result.adapter).toBe(ADAPTER_IDS.extractionFallback);
+    expect(result.adapter).toBe("live:pollinations-extraction");
+    expect(result.trace.adapter).toBe(ADAPTER_IDS.extractionFallback);
+    expect(result.trace.status).toBe("error");
+    expect(result.receipt.source.name).toBe(ADAPTER_IDS.extractionFallback);
+    expect(result.receipt.knowledge).toBe(KnowledgeState.Unknown);
   });
 });

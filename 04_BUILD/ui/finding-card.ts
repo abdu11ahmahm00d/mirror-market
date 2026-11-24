@@ -1,6 +1,7 @@
 import "./exhibits.css";
 import { KnowledgeState, type Finding } from "../contracts/evidence";
 import { decodeConfidence, decodeKnowledge } from "../contracts/evidence-vocabulary";
+import { filingStamp, shortDigest } from "./case-record";
 import { makeElement } from "./dom";
 import { icon, SIGNAL_ICON } from "./icons";
 import { runInFlight } from "./in-flight-action";
@@ -69,11 +70,6 @@ const GENERIC_COPY: ExhibitCopy = {
   linkedBy: "LINKED BY · archived trail, see Price Past dossier",
   hookGenerated: false,
 };
-
-function shortDigest(digest: string): string {
-  if (digest.trim().length === 0) return "— (no source bytes)";
-  return `${digest.slice(0, 4)}…${digest.slice(-2)}`;
-}
 
 function copyFor(finding: Finding, index: number): ExhibitCopy {
   const base = COPY_BY_SOURCE[finding.source.name] ?? GENERIC_COPY;
@@ -151,7 +147,7 @@ export function renderFindingCard(
   filing.append(
     makeElement("p", "", `SOURCE · ${finding.source.name}`),
     makeElement("p", "", `METHOD · ${copy.method}`),
-    makeElement("p", "", `FILED · local engine · 2026-11-23`)
+    makeElement("p", "", filingStamp())
   );
   article.append(filing, claim);
 
@@ -218,7 +214,7 @@ export function renderFindingCard(
   const digestMeta = makeElement(
     "span",
     "finding-card__digest-meta",
-    unknown ? `evidence record · 2026-11-23 · ${shortDigest(finding.digest)}` : "source checked · 2026-11-23"
+    unknown ? `evidence record · ${filingStamp()} · ${shortDigest(finding.digest)}` : `source checked · ${filingStamp()}`
   );
   digestLine.append(digest, digestMeta, copied, live);
   article.append(makeElement("hr", "finding-card__rule"), digestLine);
