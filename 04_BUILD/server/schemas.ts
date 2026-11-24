@@ -4,7 +4,7 @@ import {
   KnowledgeWireSchema,
   StatusWireSchema,
 } from "../contracts/evidence-vocabulary";
-import { RAW_TEXT_BYTE_LIMIT } from "./config";
+import { MAX_SOURCE_URL_LENGTH, RAW_TEXT_BYTE_LIMIT, isSafeListingUrl } from "./config";
 
 export const AnalyzeRequestSchema = z
   .object({
@@ -13,10 +13,23 @@ export const AnalyzeRequestSchema = z
       .min(1)
       .refine((value) => new TextEncoder().encode(value).byteLength <= RAW_TEXT_BYTE_LIMIT, {
         message: "rawText exceeds the 64 KiB limit",
-      }),
+      })
+      .optional(),
+    sourceUrl: z
+      .string()
+      .min(1)
+      .max(MAX_SOURCE_URL_LENGTH)
+      .refine((value) => isSafeListingUrl(value), {
+        message: "sourceUrl must be a safe http or https URL",
+      })
+      .optional(),
     sourceLabel: z.string().max(120).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (data) => (data.rawText === undefined) !== (data.sourceUrl === undefined),
+    { message: "provide either rawText or sourceUrl, not both" }
+  );
 
 const EvidenceSourceSchema = z.object({ name: z.string(), snapshot: z.string() });
 

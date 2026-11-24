@@ -10,6 +10,11 @@ import {
   type AdapterResult,
   type AnalysisAdapters,
 } from "./adapters";
+import {
+  buildRetrievalUnknown,
+  retrieveListingText,
+  type RetrievalOutcome,
+} from "./adapters/url-retrieval";
 import { TOTAL_TIMEOUT_MS } from "./config";
 import type { AnalyzeRequest, AnalyzeResponse, TraceRecord } from "./schemas";
 
@@ -19,13 +24,31 @@ export function normalizeText(raw: string): string {
 
 export async function analyze(
   input: AnalyzeRequest,
-  adapters: AnalysisAdapters = createShellAdapters()
+  adapters: AnalysisAdapters = createShellAdapters(),
+  retrieve: (sourceUrl: string) => Promise<RetrievalOutcome> = retrieveListingText
 ): Promise<AnalyzeResponse> {
-  const normalized: string = normalizeText(input.rawText);
+  let rawText: string = input.rawText ?? "";
+  let sourceLabel: string | undefined = input.sourceLabel;
+  let retrievalReceipt: Finding | undefined;
+  let retrievalTrace: TraceRecord | undefined;
+  if (input.sourceUrl !== undefined) {
+    const startedAt: number = Date.now();
+    const outcome = await retrieve(input.sourceUrl);
+    sourceLabel = input.sourceUrl;
+    if (outcome.ok) {
+      rawText = outcome.text;
+    } else {
+      rawText = "";
+      const unknown = await buildRetrievalUnknown(input.sourceUrl, outcome, startedAt);
+      retrievalReceipt = unknown.receipt;
+      retrievalTrace = unknown.trace;
+    }
+  }
+  const normalized: string = normalizeText(rawText);
   const ctx: AdapterContext = {
-    rawText: input.rawText,
+    rawText,
     normalizedText: normalized,
-    ...(input.sourceLabel === undefined ? {} : { sourceLabel: input.sourceLabel }),
+    ...(sourceLabel === undefined ? {} : { sourceLabel }),
   };
 
   let results: readonly AdapterResult[];
@@ -44,7 +67,10 @@ export async function analyze(
     ]);
   }
 
-  const receipts: readonly Finding[] = results.map((result) => result.receipt);
+  const receipts: readonly Finding[] = [
+    ...results.map((result) => result.receipt),
+    ...(retrievalReceipt === undefined ? [] : [retrievalReceipt]),
+  ];
   const accountAgeDays: number | undefined = results.reduce<number | undefined>(
     (found, result) => found ?? result.claims.accountAgeDays,
     undefined
@@ -58,7 +84,10 @@ export async function analyze(
     listingText: normalized,
   };
   const findings = await Promise.all(ALL_SIGNALS.map((signal) => signal.evaluate(snapshot)));
-  const trace: readonly TraceRecord[] = results.map((result) => result.trace);
+  const trace: readonly TraceRecord[] = [
+    ...results.map((result) => result.trace),
+    ...(retrievalTrace === undefined ? [] : [retrievalTrace]),
+  ];
 
   return {
     snapshot: {
