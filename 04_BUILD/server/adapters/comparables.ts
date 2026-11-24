@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ADAPTER_IDS } from "../../contracts/adapter-trace";
 import {
   ConfidenceLevel,
   KnowledgeState,
@@ -9,7 +10,6 @@ import {
 import { ENDPOINTS, assertAllowedOutboundUrl } from "../config";
 import { buildUnknown, type AdapterContext, type AdapterResult } from "../adapters";
 
-const ADAPTER = "live:marketplace-ask";
 const LABEL = "CURRENT ASK — NOT A SOLD PRICE";
 const MAX_ITEMS = 3;
 const MAX_RESPONSE_BYTES = 262144;
@@ -42,7 +42,7 @@ export function createComparableAdapter(): (ctx: AdapterContext) => Promise<Adap
       }
       const parsed = FeedSchema.safeParse(JSON.parse(raw));
       if (!parsed.success || parsed.data.length === 0) {
-        return buildUnknown(ADAPTER, "comparable-unavailable", startedAt, "unknown");
+        return buildUnknown(ADAPTER_IDS.comparable, "comparable-unavailable", startedAt, "unknown");
       }
 
       const snapshot = canonicalize(raw);
@@ -65,13 +65,13 @@ export function createComparableAdapter(): (ctx: AdapterContext) => Promise<Adap
         knowledge: KnowledgeState.Known,
       };
       return {
-        adapter: ADAPTER,
+        adapter: ADAPTER_IDS.comparable,
         receipt,
         claims: {},
-        trace: { adapter: ADAPTER, status: "ok", durationMs: Math.max(0, Date.now() - startedAt) },
+        trace: { adapter: ADAPTER_IDS.comparable, status: "ok", durationMs: Math.max(0, Date.now() - startedAt) },
       };
     } catch {
-      return buildUnknown(ADAPTER, "comparable-unavailable", startedAt, "error");
+      return buildUnknown(ADAPTER_IDS.comparable, "comparable-unavailable", startedAt, "error");
     }
   };
 }

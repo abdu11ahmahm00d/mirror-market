@@ -1,3 +1,4 @@
+import { ADAPTER_IDS } from "../../contracts/adapter-trace";
 import {
   ConfidenceLevel,
   KnowledgeState,
@@ -8,7 +9,6 @@ import {
 import { ENDPOINTS, assertAllowedOutboundUrl } from "../config";
 import { buildUnknown, type AdapterContext, type AdapterResult } from "../adapters";
 
-const ADAPTER = "live:wayback-cdx";
 const MAX_ROWS = 3;
 const MAX_RESPONSE_BYTES = 262144;
 
@@ -70,7 +70,7 @@ export function createWaybackAdapter(): (ctx: AdapterContext) => Promise<Adapter
         throw new Error("wayback cdx response exceeded cap");
       }
       const rows = parseCdx(raw);
-      if (rows.length === 0) return buildUnknown(ADAPTER, "wayback-unavailable", startedAt, "unknown");
+      if (rows.length === 0) return buildUnknown(ADAPTER_IDS.wayback, "wayback-unavailable", startedAt, "unknown");
 
       const snapshot = canonicalize(raw);
       const digest = await sha256Digest(snapshot);
@@ -88,13 +88,13 @@ export function createWaybackAdapter(): (ctx: AdapterContext) => Promise<Adapter
         knowledge: KnowledgeState.Known,
       };
       return {
-        adapter: ADAPTER,
+        adapter: ADAPTER_IDS.wayback,
         receipt,
         claims: {},
-        trace: { adapter: ADAPTER, status: "ok", durationMs: Math.max(0, Date.now() - startedAt) },
+        trace: { adapter: ADAPTER_IDS.wayback, status: "ok", durationMs: Math.max(0, Date.now() - startedAt) },
       };
     } catch {
-      return buildUnknown(ADAPTER, "wayback-unavailable", startedAt, "error");
+      return buildUnknown(ADAPTER_IDS.wayback, "wayback-unavailable", startedAt, "error");
     }
   };
 }

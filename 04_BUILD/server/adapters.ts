@@ -1,3 +1,4 @@
+import { ADAPTER_IDS, reasonText, type UnknownReason } from "../contracts/adapter-trace";
 import { ConfidenceLevel, KnowledgeState, sha256Digest, type Finding } from "../contracts/evidence";
 import { ADAPTER_TIMEOUT_MS, EXTRACTION_TIMEOUT_MS } from "./config";
 import type { TraceRecord } from "./schemas";
@@ -6,26 +7,7 @@ import { createComparableAdapter } from "./adapters/comparables";
 import { createEbayAdapter } from "./adapters/ebay";
 import { extractClaims } from "./adapters/extraction";
 
-export type UnknownReason =
-  | "extraction-not-wired"
-  | "extraction-credential-missing"
-  | "extraction-unavailable"
-  | "wayback-not-wired"
-  | "comparable-not-wired"
-  | "wayback-unavailable"
-  | "comparable-unavailable"
-  | "ebay-not-enabled";
-
-const REASON_TEXT: Readonly<Record<UnknownReason, string>> = {
-  "extraction-not-wired": "extraction adapter not yet wired",
-  "extraction-credential-missing": "extraction credential unavailable",
-  "extraction-unavailable": "extraction adapter returned no verifiable data",
-  "wayback-not-wired": "wayback adapter not yet wired",
-  "comparable-not-wired": "comparable adapter not yet wired",
-  "wayback-unavailable": "wayback adapter returned no verifiable data",
-  "comparable-unavailable": "marketplace feed returned no verifiable data",
-  "ebay-not-enabled": "ebay adapter disabled; credentials not injected",
-};
+export type { UnknownReason };
 
 export interface ClaimCandidates {
   readonly accountAgeDays?: number;
@@ -77,7 +59,7 @@ export async function buildUnknown(
   startedAt: number,
   status: "unknown" | "timeout" | "error" = "unknown"
 ): Promise<AdapterResult> {
-  const text: string = REASON_TEXT[reason];
+  const text: string = reasonText(reason);
   const receipt: Finding = {
     claim: `unknown: ${adapter} evidence unavailable`,
     source: { name: adapter, snapshot: text },
@@ -115,11 +97,11 @@ async function runAdapter(
 export function createShellAdapters(): AnalysisAdapters {
   return {
     extract: (ctx) =>
-      runAdapter("live:extraction", extractClaims, ctx, "extraction-unavailable", EXTRACTION_TIMEOUT_MS),
+      runAdapter(ADAPTER_IDS.extraction, extractClaims, ctx, "extraction-unavailable", EXTRACTION_TIMEOUT_MS),
     wayback: (ctx) =>
-      runAdapter("live:wayback-cdx", createWaybackAdapter(), ctx, "wayback-unavailable"),
+      runAdapter(ADAPTER_IDS.wayback, createWaybackAdapter(), ctx, "wayback-unavailable"),
     comparable: (ctx) =>
-      runAdapter("live:marketplace-ask", createComparableAdapter(), ctx, "comparable-unavailable"),
-    ebay: (ctx) => runAdapter("live:ebay-browse", createEbayAdapter(), ctx, "ebay-not-enabled"),
+      runAdapter(ADAPTER_IDS.comparable, createComparableAdapter(), ctx, "comparable-unavailable"),
+    ebay: (ctx) => runAdapter(ADAPTER_IDS.ebay, createEbayAdapter(), ctx, "ebay-not-enabled"),
   };
 }

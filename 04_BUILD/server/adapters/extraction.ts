@@ -1,5 +1,6 @@
 import { InferenceClient } from "@huggingface/inference";
 import { z } from "zod";
+import { ADAPTER_IDS } from "../../contracts/adapter-trace";
 import {
   ConfidenceLevel,
   KnowledgeState,
@@ -10,8 +11,6 @@ import { ENDPOINTS, assertAllowedOutboundUrl } from "../config";
 import { getExtractionToken } from "../credentials";
 import type { AdapterContext, AdapterResult, ClaimCandidates } from "../adapters";
 
-const ADAPTER_HF = "live:hf-extraction";
-const ADAPTER_POLLINATIONS = "live:pollinations-extraction";
 const LABEL_HF = "live:hf";
 const LABEL_POLLINATIONS = "live:pollinations";
 
@@ -137,7 +136,7 @@ async function extractFromHf(ctx: AdapterContext, token: string): Promise<Provid
   const parsed = parseModelClaims(content);
   if (parsed === undefined) throw new Error("model output failed claim schema validation");
   return {
-    adapter: ADAPTER_HF,
+    adapter: ADAPTER_IDS.extraction,
     label: LABEL_HF,
     source: "hf",
     model: HF_MODEL,
@@ -159,7 +158,7 @@ async function extractFromPollinations(ctx: AdapterContext): Promise<ProviderOut
   const parsed = parseModelClaims(content);
   if (parsed === undefined) throw new Error("model output failed claim schema validation");
   return {
-    adapter: ADAPTER_POLLINATIONS,
+    adapter: ADAPTER_IDS.extractionFallback,
     label: LABEL_POLLINATIONS,
     source: "pollinations",
     model: POLLINATIONS_MODEL,
@@ -190,9 +189,9 @@ export async function extractClaims(ctx: AdapterContext): Promise<AdapterResult>
   if (outcome === undefined) {
     const text = "extraction adapter returned no verifiable data";
     const receipt: Finding = {
-      claim: `unknown: ${ADAPTER_POLLINATIONS} evidence unavailable`,
-      source: { name: ADAPTER_POLLINATIONS, snapshot: text },
-      digest: await sha256Digest(`${ADAPTER_POLLINATIONS}|${text}`),
+      claim: `unknown: ${ADAPTER_IDS.extractionFallback} evidence unavailable`,
+      source: { name: ADAPTER_IDS.extractionFallback, snapshot: text },
+      digest: await sha256Digest(`${ADAPTER_IDS.extractionFallback}|${text}`),
       confidence: {
         level: ConfidenceLevel.SingleSource,
         basis: "adapter produced no verifiable data",
@@ -200,10 +199,10 @@ export async function extractClaims(ctx: AdapterContext): Promise<AdapterResult>
       knowledge: KnowledgeState.Unknown,
     };
     return {
-      adapter: ADAPTER_POLLINATIONS,
+      adapter: ADAPTER_IDS.extractionFallback,
       receipt,
       claims: {},
-      trace: { adapter: ADAPTER_POLLINATIONS, status: "error", durationMs },
+      trace: { adapter: ADAPTER_IDS.extractionFallback, status: "error", durationMs },
     };
   }
   const hasClaims = Object.keys(outcome.claims).length > 0;

@@ -1,3 +1,4 @@
+import { ADAPTER_IDS } from "../contracts/adapter-trace";
 import type { Finding } from "../contracts/evidence";
 import type { ListingSnapshot } from "../signals/photo-reuse";
 import { ALL_SIGNALS } from "../signals/registry";
@@ -37,9 +38,9 @@ export async function analyze(
   } catch {
     const now: number = Date.now();
     results = await Promise.all([
-      buildUnknown("live:hf-extraction", "extraction-not-wired", now, "timeout"),
-      buildUnknown("live:wayback-cdx", "wayback-not-wired", now, "timeout"),
-      buildUnknown("live:marketplace-ask", "comparable-not-wired", now, "timeout"),
+      buildUnknown(ADAPTER_IDS.extraction, "extraction-not-wired", now, "timeout"),
+      buildUnknown(ADAPTER_IDS.wayback, "wayback-not-wired", now, "timeout"),
+      buildUnknown(ADAPTER_IDS.comparable, "comparable-not-wired", now, "timeout"),
     ]);
   }
 

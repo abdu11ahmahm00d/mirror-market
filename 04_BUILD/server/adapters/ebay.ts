@@ -1,9 +1,8 @@
+import { ADAPTER_IDS } from "../../contracts/adapter-trace";
 import { EBAY_ADAPTER_ENABLED, serverEnv } from "../config";
 import { buildUnknown, type AdapterContext, type AdapterResult } from "../adapters";
 
 type ComparableFetcher = (ctx: AdapterContext) => Promise<AdapterResult>;
-
-const ADAPTER = "live:ebay-browse";
 
 function hasEbayCredentials(): boolean {
   const clientId: string | undefined = serverEnv.EBAY_CLIENT_ID;
@@ -19,7 +18,7 @@ function hasEbayCredentials(): boolean {
 export function createEbayAdapter(injected?: ComparableFetcher): ComparableFetcher {
   if (!EBAY_ADAPTER_ENABLED || !hasEbayCredentials() || injected === undefined) {
     return (_ctx: AdapterContext): Promise<AdapterResult> =>
-      Promise.resolve(buildUnknown(ADAPTER, "ebay-not-enabled", Date.now(), "unknown"));
+      Promise.resolve(buildUnknown(ADAPTER_IDS.ebay, "ebay-not-enabled", Date.now(), "unknown"));
   }
   return injected;
 }
