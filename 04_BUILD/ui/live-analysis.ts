@@ -7,7 +7,9 @@ import {
   renderChainOfCustody,
   renderDocket,
   renderIntakeMemo,
+  renderRetrievalUnknown,
   renderScopeBand,
+  type RetrievalReceipt,
 } from "./case-board";
 import { caseDigest, filingStamp, shortDigest } from "./case-record";
 import { makeElement } from "./dom";
@@ -16,10 +18,16 @@ import { runInFlight } from "./in-flight-action";
 import { renderReceiptsRail } from "./receipts-rail";
 
 type Mode = "live" | "offline";
-type StatusState = "idle" | "loading" | "ready" | "error";
+type StatusState = "idle" | "loading" | "fetching" | "ready" | "error" | "blocked" | "empty";
 
 const ENDPOINT = "/api/analyze";
 const RAW_TEXT_BYTE_LIMIT = 65536;
+const EMPTY_RETRIEVAL_REASON = "no extracted text";
+
+const READY_TEXT = "LISTING FILED · NOT A VERDICT · UNKNOWN REMAINS FIRST-CLASS";
+const BLOCKED_TEXT = "RETRIEVAL BLOCKED · NO PAGE BYTES · UNKNOWN FILED";
+const EMPTY_TEXT = "RETRIEVAL RETURNED NO CONTENT · NOTHING OBSERVED · UNKNOWN RETAINED";
+const ERROR_TEXT = "ANALYSIS UNAVAILABLE";
 
 let keyBase = 100000;
 
@@ -42,6 +50,25 @@ function toFinding(raw: AnalyzeResponse["findings"][number]): Finding {
   };
 }
 
+function looksLikeListingUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    return (url.protocol === "http:" || url.protocol === "https:") && url.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+function retrievalReceiptOf(payload: AnalyzeResponse, sourceUrl: string): RetrievalReceipt | undefined {
+  const raw = payload.snapshot.receipts.find((item) => item.source.name === sourceUrl);
+  if (raw === undefined) return undefined;
+  return {
+    url: sourceUrl,
+    reason: raw.source.snapshot,
+    kind: raw.source.snapshot.includes(EMPTY_RETRIEVAL_REASON) ? "empty" : "blocked",
+  };
+}
+
 function renderVocabularyIssues(payload: AnalyzeResponse): HTMLElement | undefined {
   const issues = payload.findings.flatMap((raw, index) => {
     const decoded = [decodeKnowledge(raw.knowledge), decodeConfidence(raw.confidence.level)];
@@ -59,13 +86,18 @@ function renderVocabularyIssues(payload: AnalyzeResponse): HTMLElement | undefin
   return box;
 }
 
-async function renderLiveResult(payload: AnalyzeResponse, sourceLabel: string): Promise<HTMLElement> {
-  const findings = payload.findings.map(toFinding);
+async function renderLiveResult(
+  payload: AnalyzeResponse,
+  sourceLabel: string,
+  retrieval?: RetrievalReceipt
+): Promise<HTMLElement> {
+  const allFindings = payload.findings.map(toFinding);
+  const findings = retrieval === undefined ? allFindings : allFindings.filter((item) => item.source.name !== retrieval.url);
   const unknowns = findings.filter((finding) => finding.knowledge === KnowledgeState.Unknown).length;
   const digest = await caseDigest(
     payload.snapshot.provenance,
     payload.snapshot.listingId,
-    payload.findings.map((finding) => ({ sourceName: finding.source.name, digest: finding.digest }))
+    findings.map((finding) => ({ sourceName: finding.source.name, digest: finding.digest }))
   );
   const section = makeElement("section", "live-result case-board");
   section.setAttribute("aria-label", "Live analysis result");
@@ -88,15 +120,24 @@ async function renderLiveResult(payload: AnalyzeResponse, sourceLabel: string): 
   const rail = makeElement("div", "analysis-grid__rail");
   rail.append(renderAdapterTrace(payload.trace));
   analysis.append(exhibits, rail);
-  keyBase += findings.length + 1;
+  keyBase += allFindings.length + 1;
 
   const issues = renderVocabularyIssues(payload);
   section.append(
     head,
-    renderScopeBand(unknowns, payload.snapshot.listingId, digest),
+    renderScopeBand(
+      unknowns,
+      payload.snapshot.listingId,
+      digest,
+      retrieval === undefined ? undefined : `${findings.length} + 1 U · Silence is not evidence.`
+    ),
     analysis,
     ...(issues === undefined ? [] : [issues]),
-    renderChainOfCustody(findings.length, unknowns)
+    ...(retrieval === undefined ? [] : [renderRetrievalUnknown(retrieval)]),
+    renderChainOfCustody(
+      findings.length + (retrieval === undefined ? 0 : 1),
+      unknowns + (retrieval === undefined ? 0 : 1)
+    )
   );
   return section;
 }
@@ -128,8 +169,8 @@ async function errorDetail(response: Response): Promise<string> {
 function statusKey(state: StatusState): string {
   if (state === "ready") return "OK";
   if (state === "error") return "ERROR";
-  if (state === "loading") return "UNKNOWN";
-  return "RESERVED";
+  if (state === "idle") return "RESERVED";
+  return "UNKNOWN";
 }
 
 function setStatus(host: HTMLElement, state: StatusState, text?: string): void {
@@ -172,12 +213,47 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
     makeElement("p", "offline-badge", "LABELED OFFLINE FIXTURES / SYNTHETIC PATTERNS")
   );
 
-  const form = makeElement("form", "paste-form");
+  const form = makeElement("form", "url-form");
+  form.noValidate = true;
   const intro = makeElement(
     "p",
     "deck__intro",
-    "Paste a secondhand listing and we file what the page leaves out — each item with a named source, a captured date and a SHA-256 digest. Four signals run; four adapters report their status. No account, no key, no verdict. Everything below is recorded, not judged."
+    "Supply a listing source URL and we retrieve the page server-side, file what was actually returned and report what the page leaves out. Blocked or empty retrievals are filed as UNKNOWN, never inferred. Raw paste is a fallback behind 'or paste raw text'. No account, no key, no verdict."
   );
+
+  const urlLabel = makeElement("label", "url-form__label");
+  urlLabel.htmlFor = "listing-source-url";
+  urlLabel.append(icon("source-url", 16), document.createTextNode(" LISTING SOURCE URL"));
+
+  const urlInput = makeElement("input", "url-form__input");
+  urlInput.id = "listing-source-url";
+  urlInput.type = "url";
+  urlInput.inputMode = "url";
+  urlInput.autocomplete = "off";
+  urlInput.placeholder = "https://example.test/listing/1234567890";
+  urlInput.setAttribute("aria-describedby", "url-helper url-error");
+
+  const helper = makeElement(
+    "p",
+    "url-form__helper",
+    "We retrieve the page server-side from allowlisted hosts and file the bytes actually returned. A blocked or empty retrieval is filed as UNKNOWN — nothing is inferred."
+  );
+  helper.id = "url-helper";
+
+  const urlError = makeElement("p", "url-form__error", "SUPPLY A VALID LISTING SOURCE URL");
+  urlError.id = "url-error";
+  urlError.hidden = true;
+
+  const fetchSubmit = makeElement("button", "url-form__submit");
+  fetchSubmit.append(icon("analyze", 24, 2), document.createTextNode(" FETCH & ANALYZE"));
+  fetchSubmit.type = "submit";
+
+  const divider = makeElement("hr", "url-form__divider");
+
+  const disclosure = makeElement("details", "paste-disclosure");
+  const summary = makeElement("summary", "paste-disclosure__summary");
+  summary.append(icon("caret", 16), document.createTextNode(" or paste raw text"));
+  const pasteBody = makeElement("div", "paste-disclosure__body");
 
   const inputLabel = makeElement("label", "paste-form__label", "PASTE LISTING TEXT");
   inputLabel.htmlFor = "listing-input";
@@ -203,31 +279,121 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
   sourceInput.maxLength = 120;
   sourceInput.placeholder = "Where this text came from";
 
-  const submit = makeElement("button", "paste-form__submit");
-  submit.append(icon("analyze", 24, 2), document.createTextNode(" FILE THIS LISTING"));
-  submit.type = "submit";
+  const pasteSubmit = makeElement("button", "paste-form__submit");
+  pasteSubmit.append(icon("analyze", 24, 2), document.createTextNode(" ANALYZE PASTED TEXT"));
+  pasteSubmit.type = "button";
+
+  pasteBody.append(inputLabel, input, counter, sourceLabel, sourceInput, pasteSubmit);
+  disclosure.append(summary, pasteBody);
+  form.append(urlLabel, urlInput, helper, urlError, fetchSubmit, divider, disclosure);
 
   const status = makeElement("p", "status-line");
   const statusIconHost = makeElement("span", "status-line__icon");
-  const statusText = makeElement("span", "status-line__text", "READY · NO ANALYSIS REQUESTED · FOUR SIGNALS STAND BY");
+  const statusText = makeElement(
+    "span",
+    "status-line__text",
+    "READY · NO RETRIEVAL REQUESTED · FOUR SIGNALS STAND BY"
+  );
   statusIconHost.append(statusIcon("RESERVED"));
   status.append(statusIconHost, statusText);
   status.id = "paste-status";
   status.dataset.state = "idle";
   status.setAttribute("aria-live", "polite");
   status.setAttribute("data-inflight-scope", "");
+  status.setAttribute("data-inflight-mount", "");
   statusText.setAttribute("data-inflight-text", "");
   statusIconHost.setAttribute("data-inflight-glyph", "");
 
   const results = makeElement("div", "deck__results");
 
+  function isBusy(): boolean {
+    return fetchSubmit.disabled || pasteSubmit.disabled;
+  }
+
+  function setBusy(busy: boolean): void {
+    fetchSubmit.disabled = busy;
+    pasteSubmit.disabled = busy;
+    urlInput.setAttribute("aria-disabled", String(busy));
+    sourceInput.setAttribute("aria-disabled", String(busy));
+    input.setAttribute("aria-disabled", String(busy));
+    summary.setAttribute("aria-disabled", String(busy));
+    disclosure.dataset.busy = String(busy);
+  }
+
   form.addEventListener("submit", (event: SubmitEvent) => {
     event.preventDefault();
-    void runAnalysis();
+    void runUrlAnalysis();
   });
 
-  async function runAnalysis(): Promise<void> {
-    if (submit.disabled) return;
+  pasteSubmit.addEventListener("click", () => {
+    void runPasteAnalysis();
+  });
+
+  sourceInput.addEventListener("keydown", (event: KeyboardEvent) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void runPasteAnalysis();
+    }
+  });
+
+  urlInput.addEventListener("input", () => {
+    urlError.hidden = true;
+    urlInput.removeAttribute("aria-invalid");
+  });
+
+  async function runUrlAnalysis(): Promise<void> {
+    if (isBusy()) return;
+    const rawUrl = urlInput.value.trim();
+    if (!looksLikeListingUrl(rawUrl)) {
+      urlError.hidden = false;
+      urlInput.setAttribute("aria-invalid", "true");
+      urlInput.focus();
+      return;
+    }
+    urlError.hidden = true;
+    urlInput.removeAttribute("aria-invalid");
+    setBusy(true);
+    results.replaceChildren();
+    status.dataset.state = "fetching";
+    let result: HTMLElement | undefined;
+    let errorBox: HTMLElement | undefined;
+    let finalState: StatusState = "error";
+    await runInFlight(status, "FETCH", async () => {
+      try {
+        const response = await fetch(ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sourceUrl: rawUrl }),
+        });
+        if (!response.ok) throw new Error(await errorDetail(response));
+        const payload = (await response.json()) as AnalyzeResponse;
+        const retrieval = retrievalReceiptOf(payload, rawUrl);
+        if (retrieval !== undefined) {
+          result = await renderLiveResult(payload, rawUrl, retrieval);
+          if (retrieval.kind === "empty") {
+            finalState = "empty";
+            return { status: EMPTY_TEXT, glyph: "UNKNOWN" };
+          }
+          finalState = "blocked";
+          return { status: BLOCKED_TEXT, glyph: "UNKNOWN" };
+        }
+        result = await renderLiveResult(payload, rawUrl);
+        finalState = "ready";
+        return { status: READY_TEXT, glyph: "OK" };
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "The request failed before any adapter was called.";
+        errorBox = renderError(ERROR_TEXT, detail);
+        finalState = "error";
+        return { status: ERROR_TEXT, glyph: "ERROR" };
+      }
+    });
+    results.replaceChildren(...(result ? [result] : errorBox ? [errorBox] : []));
+    status.dataset.state = finalState;
+    setBusy(false);
+  }
+
+  async function runPasteAnalysis(): Promise<void> {
+    if (isBusy()) return;
     const rawText = input.value;
     if (rawText.trim().length === 0) {
       results.replaceChildren(
@@ -252,9 +418,7 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
     }
 
     const label = sourceInput.value.trim();
-    const readyText = "ANALYSIS FILED · NOT A VERDICT · UNKNOWN REMAINS FIRST-CLASS";
-    const errorText = "ANALYSIS FAILED · NO FINDINGS TO SHOW · ENTRY RETAINED";
-    submit.disabled = true;
+    setBusy(true);
     results.replaceChildren();
     status.dataset.state = "loading";
     let result: HTMLElement | undefined;
@@ -269,16 +433,16 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
         if (!response.ok) throw new Error(await errorDetail(response));
         const payload = (await response.json()) as AnalyzeResponse;
         result = await renderLiveResult(payload, label.length > 0 ? label : "PASTED LISTING TEXT");
-        return { status: readyText, glyph: "OK" };
+        return { status: READY_TEXT, glyph: "OK" };
       } catch (error) {
         const detail = error instanceof Error ? error.message : "The request failed before any adapter was called.";
-        errorBox = renderError("ANALYSIS UNAVAILABLE", detail);
-        return { status: errorText, glyph: "ERROR" };
+        errorBox = renderError(ERROR_TEXT, detail);
+        return { status: ERROR_TEXT, glyph: "ERROR" };
       }
     });
     results.replaceChildren(...(result ? [result] : errorBox ? [errorBox] : []));
     setStatus(status, result ? "ready" : "error");
-    submit.disabled = false;
+    setBusy(false);
   }
 
   let offlineBuilt = false;
@@ -307,10 +471,6 @@ export function renderAnalysisDeck(renderOffline: () => HTMLElement): HTMLElemen
 
   liveButton.addEventListener("click", () => switchMode("live"));
   offlineButton.addEventListener("click", () => switchMode("offline"));
-
-  const actions = makeElement("div", "paste-form__actions");
-  actions.append(submit);
-  form.append(inputLabel, input, counter, sourceLabel, sourceInput, actions);
 
   const intake = makeElement("div", "intake-grid");
   intake.append(form, renderIntakeMemo());

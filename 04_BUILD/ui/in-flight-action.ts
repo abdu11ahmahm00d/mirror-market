@@ -4,6 +4,7 @@ import { exitOrb, orb, type OrbSize, type OrbVariant } from "./orb";
 export const SHOWCASE_MS = 5000;
 
 export type InFlightAction =
+  | "FETCH"
   | "ANALYZE"
   | "SWITCH_TO_LIVE"
   | "SWITCH_TO_OFFLINE"
@@ -35,6 +36,13 @@ const GENERIC: Treatment = {
 };
 
 const TREATMENTS: Readonly<Record<string, Treatment>> = {
+  FETCH: {
+    variant: "field",
+    size: 48,
+    loading: "FETCHING · PLEASE WAIT · WE FILE WHAT THE PAGE RETURNS",
+    final: "LISTING FILED · NOT A VERDICT · UNKNOWN REMAINS FIRST-CLASS",
+    failure: "ANALYSIS UNAVAILABLE",
+  },
   ANALYZE: {
     variant: "field",
     size: 48,

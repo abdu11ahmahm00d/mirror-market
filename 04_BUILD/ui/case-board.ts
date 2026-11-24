@@ -24,10 +24,67 @@ export function renderDocket(parts: readonly string[]): HTMLParagraphElement {
   return makeElement("p", "docket", parts.join(" · "));
 }
 
+export interface RetrievalReceipt {
+  readonly url: string;
+  readonly reason: string;
+  readonly kind: "blocked" | "empty";
+}
+
+export function renderRetrievalUnknown(receipt: RetrievalReceipt): HTMLElement {
+  const heading = receipt.kind === "empty" ? "UNKNOWN · NO CONTENT RETURNED" : "UNKNOWN · RETRIEVAL BLOCKED";
+  const means =
+    receipt.kind === "empty"
+      ? "The listing source page was reached, but no listing content came back. We file that absence as an exhibit instead of inferring a claim from it."
+      : "The listing source page could not be retrieved, so no page bytes were filed. Nothing about the item or the seller is inferred from that absence.";
+  const checked =
+    "The server requested the listing source URL and retained only the bytes actually returned. No source bytes were available, so no digest can be issued for this exhibit.";
+
+  const article = makeElement("article", "retrieval-unknown");
+  article.setAttribute("role", "status");
+  article.setAttribute("aria-label", "Unknown: listing source retrieval. Silence is not evidence.");
+
+  const head = makeElement("div", "retrieval-unknown__head");
+  const glyph = makeElement("span", "retrieval-unknown__glyph");
+  glyph.append(icon("unknown", 24));
+  head.append(
+    glyph,
+    makeElement("h3", "retrieval-unknown__title", heading),
+    makeElement("span", "retrieval-unknown__count", "4 + 1 U · FIRST-CLASS EXHIBIT")
+  );
+
+  const copy = makeElement("div", "retrieval-unknown__copy");
+  copy.append(
+    makeElement("p", "retrieval-unknown__micro", `WHAT THIS MEANS · ${means}`),
+    makeElement("p", "retrieval-unknown__micro retrieval-unknown__micro--soft", `HOW WE CHECKED · ${checked}`),
+    makeElement("p", "retrieval-unknown__fixed", "Silence is not evidence.")
+  );
+
+  const meta = makeElement("dl", "retrieval-unknown__meta");
+  const rows: readonly (readonly [string, string])[] = [
+    ["SOURCE", `listing source URL · ${receipt.url}`],
+    ["METHOD", "server-side retrieval"],
+    ["FILED", filingStamp()],
+    ["REASON", receipt.reason],
+    ["DIGEST", "sha256: — (no source bytes)"],
+  ];
+  for (const [label, value] of rows) {
+    const row = makeElement("div", "retrieval-unknown__row");
+    row.append(
+      makeElement("dt", "retrieval-unknown__label", label),
+      makeElement("dd", "retrieval-unknown__value", value)
+    );
+    meta.append(row);
+  }
+
+  article.append(head, copy, meta, makeElement("p", "retrieval-unknown__denial", "NOT A VERDICT · NOT A GUARANTEE"));
+  return article;
+}
+
 export function renderScopeBand(
   unknownCount: number,
   listingId = "CASE RECORD",
-  digest = ""
+  digest = "",
+  countLabel?: string
 ): HTMLElement {
   const band = makeElement("div", "scope-band");
   band.setAttribute("role", "note");
@@ -48,7 +105,7 @@ export function renderScopeBand(
     makeElement(
       "p",
       "scope-band__count",
-      `${unknownCount} UNKNOWN retained on file · Silence is not evidence.`
+      countLabel ?? `${unknownCount} UNKNOWN retained on file · Silence is not evidence.`
     )
   );
 

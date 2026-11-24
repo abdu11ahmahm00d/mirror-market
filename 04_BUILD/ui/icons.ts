@@ -9,6 +9,7 @@ export type IconName =
   | "mode-live"
   | "mode-offline"
   | "analyze"
+  | "source-url"
   | "caret"
   | "copy"
   | "copy-all"
@@ -38,6 +39,7 @@ const GLYPHS: Readonly<Record<IconName, readonly string[]>> = {
   "mode-live": ["M12 12h.01", "M8.5 8.5a5 5 0 0 0 0 7", "M15.5 8.5a5 5 0 0 1 0 7", "M5.5 5.5a9 9 0 0 0 0 13", "M18.5 5.5a9 9 0 0 1 0 13"],
   "mode-offline": ["M4 7h16v3H4z", "M4 12h16v3H4z", "M4 17h10v3H4z"],
   analyze: ["M4 6h6l2 2h8v11H4z", "M9 14h6", "M13 11l3 3-3 3"],
+  "source-url": ["M5 3h11l3 3v15H5z", "M16 3v3h3", "M8 11h8", "M8 15h5", "M17 18h.01"],
   caret: ["M6 9l6 6 6-6"],
   copy: ["M9 4h10v13H9z", "M5 8H4v12h12v-1"],
   "copy-all": ["M10 3h9v11h-9z", "M7 6H6v11h11", "M4 9H3v11h11", "M9 19h10"],

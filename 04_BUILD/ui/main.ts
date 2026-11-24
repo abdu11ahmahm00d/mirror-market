@@ -116,7 +116,7 @@ async function main(): Promise<void> {
     mastheadStamp,
     renderDocket([
       filingStamp(),
-      "SOURCE · LIVE PASTE OR LABELLED FIXTURE",
+      "SOURCE · LISTING URL / RAW PASTE / LABELLED FIXTURE",
       "FOUR SIGNALS · FOUR ADAPTERS",
     ]),
     renderFileTab("NEW INTAKE")
