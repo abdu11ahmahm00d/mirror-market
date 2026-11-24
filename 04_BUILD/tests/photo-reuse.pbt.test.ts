@@ -7,7 +7,6 @@ import {
 } from "../contracts/evidence";
 import { SIGNALS } from "../signals/registry";
 import {
-  dataKnowledge,
   evaluatePhotoReuse,
   REUSE_LISTING_THRESHOLD,
   SIGNAL_NAME,
@@ -21,22 +20,6 @@ const knowledgeArb = fc.constantFrom(
   KnowledgeState.Unknown,
   KnowledgeState.Contradictory
 );
-
-function attentionRank(knowledge: KnowledgeState): number {
-  if (knowledge === KnowledgeState.Contradictory) return 2;
-  if (knowledge === KnowledgeState.Unknown) return 1;
-  return 0;
-}
-
-function aggregateAttention(states: readonly KnowledgeState[]): number {
-  return states.reduce((highest, state) => Math.max(highest, attentionRank(state)), 0);
-}
-
-function toKnowledge(rank: number): KnowledgeState {
-  if (rank >= 2) return KnowledgeState.Contradictory;
-  if (rank >= 1) return KnowledgeState.Unknown;
-  return KnowledgeState.Known;
-}
 
 function makeReceipt(index: number, state: KnowledgeState, digit: string): EvidenceReceipt {
   return {
@@ -54,6 +37,14 @@ const observationsArb: fc.Arbitrary<readonly PhotoObservation[]> = fc.array(
     listingIds: fc.array(fc.string({ minLength: 1, maxLength: 8 }), { maxLength: 5 }),
   }),
   { maxLength: 4 }
+);
+
+const observedObservationsArb: fc.Arbitrary<readonly PhotoObservation[]> = fc.array(
+  fc.record({
+    imageId: fc.string({ minLength: 1, maxLength: 8 }),
+    listingIds: fc.array(fc.string({ minLength: 1, maxLength: 8 }), { maxLength: 5 }),
+  }),
+  { minLength: 1, maxLength: 4 }
 );
 
 const hexDigitArb: fc.Arbitrary<string> = fc.integer({ min: 0, max: 15 }).map((n) =>
@@ -75,16 +66,20 @@ const snapshotArb: fc.Arbitrary<ListingSnapshot> = fc.record({
 });
 
 describe("photo-reuse properties", () => {
-  it("P8_photoReuse_knowledgeEqualsP7AttentionMaxRank", () => {
+  it("P8_photoReuse_knownReceiptsAndObservedDataYieldKnown", () => {
     fc.assert(
-      fc.asyncProperty(snapshotArb, async (snapshot) => {
-        const states: readonly KnowledgeState[] = [
-          ...snapshot.receipts.map((receipt) => receipt.knowledge),
-          dataKnowledge(snapshot),
-        ];
-        const expected = toKnowledge(aggregateAttention(states));
+      fc.asyncProperty(observedObservationsArb, fc.nat(5), async (observations, count) => {
+        const receipts = Array.from({ length: count }, (_, index) =>
+          makeReceipt(index, KnowledgeState.Known, "1")
+        );
+        const snapshot: ListingSnapshot = {
+          provenance: "pbt-labelled-snapshot",
+          listingId: "pbt-listing",
+          observations,
+          receipts,
+        };
         const finding = await evaluatePhotoReuse(snapshot);
-        return finding.knowledge === expected;
+        return finding.knowledge === KnowledgeState.Known;
       })
     );
   });

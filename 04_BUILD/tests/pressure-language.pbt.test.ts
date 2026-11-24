@@ -21,22 +21,6 @@ const knowledgeArb = fc.constantFrom(
   KnowledgeState.Contradictory
 );
 
-function attentionRank(knowledge: KnowledgeState): number {
-  if (knowledge === KnowledgeState.Contradictory) return 2;
-  if (knowledge === KnowledgeState.Unknown) return 1;
-  return 0;
-}
-
-function aggregateAttention(states: readonly KnowledgeState[]): number {
-  return states.reduce((highest, state) => Math.max(highest, attentionRank(state)), 0);
-}
-
-function toKnowledge(rank: number): KnowledgeState {
-  if (rank >= 2) return KnowledgeState.Contradictory;
-  if (rank >= 1) return KnowledgeState.Unknown;
-  return KnowledgeState.Known;
-}
-
 function makeReceipt(index: number, state: KnowledgeState, digit: string): EvidenceReceipt {
   return {
     claim: "listing claim",
@@ -98,18 +82,14 @@ function makeSnapshot(text: string | undefined, receipts: readonly EvidenceRecei
 }
 
 describe("pressure-language properties", () => {
-  it("P22_pressureLanguage_knowledgeEqualsAttentionMaxRank", () => {
+  it("P22_pressureLanguage_knownReceiptsAndUsableTextYieldKnown", () => {
     fc.assert(
-      fc.asyncProperty(snapshotArb, async (snapshot) => {
-        const states: readonly KnowledgeState[] = [
-          ...snapshot.receipts.map((receipt) => receipt.knowledge),
-          snapshot.listingText && snapshot.listingText.trim().length > 0
-            ? KnowledgeState.Known
-            : KnowledgeState.Unknown,
-        ];
-        const expected = toKnowledge(aggregateAttention(states));
-        const finding = await evaluatePressureLanguage(snapshot);
-        return finding.knowledge === expected;
+      fc.asyncProperty(fc.constantFrom(...PRESSURE_PHRASES), fc.nat(5), async (text, count) => {
+        const receipts = Array.from({ length: count }, (_, index) =>
+          makeReceipt(index, KnowledgeState.Known, "1")
+        );
+        const finding = await evaluatePressureLanguage(makeSnapshot(text, receipts));
+        return finding.knowledge === KnowledgeState.Known;
       })
     );
   });

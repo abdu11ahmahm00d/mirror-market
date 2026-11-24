@@ -5,40 +5,16 @@ import {
   type Finding,
 } from "../contracts/evidence";
 import type { ListingSnapshot } from "./photo-reuse";
+import { aggregateAttention, dataKnowledge, toKnowledge } from "./signal-rule";
 
 export const SIGNAL_NAME = "seller-account-age";
 export const ACCOUNT_AGE_MIN_DAYS = 30;
 export const DECISION_RULE =
   "account age below 30 days flags; 30 days or more does not; contradiction dominates; missing or invalid age is unknown";
 
-const RANK_KNOWN = 0;
-const RANK_UNKNOWN = 1;
-const RANK_CONTRADICTORY = 2;
-
-function attentionRank(state: KnowledgeState): number {
-  if (state === KnowledgeState.Contradictory) return RANK_CONTRADICTORY;
-  if (state === KnowledgeState.Unknown) return RANK_UNKNOWN;
-  return RANK_KNOWN;
-}
-
-function aggregateAttention(states: readonly KnowledgeState[]): number {
-  return states.reduce((highest, state) => Math.max(highest, attentionRank(state)), 0);
-}
-
-function toKnowledge(rank: number): KnowledgeState {
-  if (rank >= RANK_CONTRADICTORY) return KnowledgeState.Contradictory;
-  if (rank >= RANK_UNKNOWN) return KnowledgeState.Unknown;
-  return KnowledgeState.Known;
-}
-
 function ageIsUsable(snapshot: ListingSnapshot): boolean {
   const age = snapshot.accountAgeDays;
   return typeof age === "number" && Number.isFinite(age) && Number.isInteger(age) && age >= 0;
-}
-
-export function dataKnowledgeForAge(snapshot: ListingSnapshot): KnowledgeState {
-  if (!ageIsUsable(snapshot)) return KnowledgeState.Unknown;
-  return KnowledgeState.Known;
 }
 
 function claimFor(knowledge: KnowledgeState, young: boolean): string {
@@ -55,7 +31,7 @@ export async function evaluateSellerAccountAge(snapshot: ListingSnapshot): Promi
   const young: boolean = usable && (snapshot.accountAgeDays as number) < ACCOUNT_AGE_MIN_DAYS;
   const states: readonly KnowledgeState[] = [
     ...snapshot.receipts.map((receipt) => receipt.knowledge),
-    dataKnowledgeForAge(snapshot),
+    dataKnowledge(ageIsUsable(snapshot)),
   ];
   const knowledge: KnowledgeState = toKnowledge(aggregateAttention(states));
   const claim: string = claimFor(knowledge, young);

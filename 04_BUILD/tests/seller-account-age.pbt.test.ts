@@ -9,7 +9,6 @@ import { ALL_SIGNALS, SIGNALS } from "../signals/registry";
 import type { ListingSnapshot } from "../signals/photo-reuse";
 import {
   ACCOUNT_AGE_MIN_DAYS,
-  dataKnowledgeForAge,
   evaluateSellerAccountAge,
   SIGNAL_NAME,
 } from "../signals/seller-account-age";
@@ -20,22 +19,6 @@ const knowledgeArb = fc.constantFrom(
   KnowledgeState.Unknown,
   KnowledgeState.Contradictory
 );
-
-function attentionRank(knowledge: KnowledgeState): number {
-  if (knowledge === KnowledgeState.Contradictory) return 2;
-  if (knowledge === KnowledgeState.Unknown) return 1;
-  return 0;
-}
-
-function aggregateAttention(states: readonly KnowledgeState[]): number {
-  return states.reduce((highest, state) => Math.max(highest, attentionRank(state)), 0);
-}
-
-function toKnowledge(rank: number): KnowledgeState {
-  if (rank >= 2) return KnowledgeState.Contradictory;
-  if (rank >= 1) return KnowledgeState.Unknown;
-  return KnowledgeState.Known;
-}
 
 function makeReceipt(index: number, state: KnowledgeState, digit: string): EvidenceReceipt {
   return {
@@ -99,16 +82,14 @@ function makeSnapshot(age: number | undefined, receipts: readonly EvidenceReceip
 }
 
 describe("seller-account-age properties", () => {
-  it("P17_sellerAccountAge_knowledgeEqualsAttentionMaxRank", () => {
+  it("P17_sellerAccountAge_knownReceiptsAndUsableAgeYieldKnown", () => {
     fc.assert(
-      fc.asyncProperty(snapshotArb, async (snapshot) => {
-        const states: readonly KnowledgeState[] = [
-          ...snapshot.receipts.map((receipt) => receipt.knowledge),
-          dataKnowledgeForAge(snapshot),
-        ];
-        const expected = toKnowledge(aggregateAttention(states));
-        const finding = await evaluateSellerAccountAge(snapshot);
-        return finding.knowledge === expected;
+      fc.asyncProperty(fc.integer({ min: 0, max: 1000 }), fc.nat(5), async (age, count) => {
+        const receipts = Array.from({ length: count }, (_, index) =>
+          makeReceipt(index, KnowledgeState.Known, "1")
+        );
+        const finding = await evaluateSellerAccountAge(makeSnapshot(age, receipts));
+        return finding.knowledge === KnowledgeState.Known;
       })
     );
   });

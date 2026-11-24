@@ -5,15 +5,17 @@ import {
   type EvidenceReceipt,
   type Finding,
 } from "../contracts/evidence";
+import {
+  aggregateAttention,
+  dataKnowledge,
+  distinctListingCount,
+  toKnowledge,
+} from "./signal-rule";
 
 export const SIGNAL_NAME = "photo-reuse";
 export const REUSE_LISTING_THRESHOLD = 2;
 export const DECISION_RULE =
   "photo reuse at >= 2 distinct listings; contradiction dominates; absent data is unknown";
-
-const RANK_KNOWN = 0;
-const RANK_UNKNOWN = 1;
-const RANK_CONTRADICTORY = 2;
 
 export interface PhotoObservation {
   readonly imageId: string;
@@ -27,31 +29,6 @@ export interface ListingSnapshot {
   readonly receipts: readonly EvidenceReceipt[];
   readonly accountAgeDays?: number;
   readonly listingText?: string;
-}
-
-function attentionRank(state: KnowledgeState): number {
-  if (state === KnowledgeState.Contradictory) return RANK_CONTRADICTORY;
-  if (state === KnowledgeState.Unknown) return RANK_UNKNOWN;
-  return RANK_KNOWN;
-}
-
-function aggregateAttention(states: readonly KnowledgeState[]): number {
-  return states.reduce((highest, state) => Math.max(highest, attentionRank(state)), 0);
-}
-
-function toKnowledge(rank: number): KnowledgeState {
-  if (rank >= RANK_CONTRADICTORY) return KnowledgeState.Contradictory;
-  if (rank >= RANK_UNKNOWN) return KnowledgeState.Unknown;
-  return KnowledgeState.Known;
-}
-
-function distinctListingCount(observation: PhotoObservation): number {
-  return new Set(observation.listingIds).size;
-}
-
-export function dataKnowledge(snapshot: ListingSnapshot): KnowledgeState {
-  if (snapshot.observations.length === 0) return KnowledgeState.Unknown;
-  return KnowledgeState.Known;
 }
 
 function reuseDetected(snapshot: ListingSnapshot): boolean {
@@ -73,7 +50,7 @@ export async function evaluatePhotoReuse(snapshot: ListingSnapshot): Promise<Fin
   const reused: boolean = reuseDetected(snapshot);
   const states: readonly KnowledgeState[] = [
     ...snapshot.receipts.map((receipt) => receipt.knowledge),
-    dataKnowledge(snapshot),
+    dataKnowledge(snapshot.observations.length > 0),
   ];
   const knowledge: KnowledgeState = toKnowledge(aggregateAttention(states));
   const claim: string = claimFor(knowledge, reused);

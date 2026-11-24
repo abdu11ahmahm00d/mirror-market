@@ -5,6 +5,7 @@ import {
   type Finding,
 } from "../contracts/evidence";
 import type { ListingSnapshot } from "./photo-reuse";
+import { aggregateAttention, dataKnowledge, toKnowledge } from "./signal-rule";
 
 export const SIGNAL_NAME = "pressure-language";
 export const PRESSURE_PHRASE_THRESHOLD = 3;
@@ -23,26 +24,6 @@ export const PRESSURE_PHRASES: readonly string[] = [
 export const DECISION_RULE =
   "three or more distinct listed pressure phrases flags; fewer does not; contradiction dominates; missing or empty text is unknown";
 
-const RANK_KNOWN = 0;
-const RANK_UNKNOWN = 1;
-const RANK_CONTRADICTORY = 2;
-
-function attentionRank(state: KnowledgeState): number {
-  if (state === KnowledgeState.Contradictory) return RANK_CONTRADICTORY;
-  if (state === KnowledgeState.Unknown) return RANK_UNKNOWN;
-  return RANK_KNOWN;
-}
-
-function aggregateAttention(states: readonly KnowledgeState[]): number {
-  return states.reduce((highest, state) => Math.max(highest, attentionRank(state)), 0);
-}
-
-function toKnowledge(rank: number): KnowledgeState {
-  if (rank >= RANK_CONTRADICTORY) return KnowledgeState.Contradictory;
-  if (rank >= RANK_UNKNOWN) return KnowledgeState.Unknown;
-  return KnowledgeState.Known;
-}
-
 function textIsUsable(snapshot: ListingSnapshot): boolean {
   return typeof snapshot.listingText === "string" && snapshot.listingText.trim().length > 0;
 }
@@ -51,11 +32,6 @@ export function matchedPhraseCount(snapshot: ListingSnapshot): number {
   if (!textIsUsable(snapshot)) return 0;
   const text: string = (snapshot.listingText as string).toLowerCase();
   return PRESSURE_PHRASES.filter((phrase) => text.includes(phrase)).length;
-}
-
-export function dataKnowledgeForPressure(snapshot: ListingSnapshot): KnowledgeState {
-  if (!textIsUsable(snapshot)) return KnowledgeState.Unknown;
-  return KnowledgeState.Known;
 }
 
 function claimFor(knowledge: KnowledgeState, flagged: boolean): string {
@@ -72,7 +48,7 @@ export async function evaluatePressureLanguage(snapshot: ListingSnapshot): Promi
   const flagged: boolean = textIsUsable(snapshot) && count >= PRESSURE_PHRASE_THRESHOLD;
   const states: readonly KnowledgeState[] = [
     ...snapshot.receipts.map((receipt) => receipt.knowledge),
-    dataKnowledgeForPressure(snapshot),
+    dataKnowledge(textIsUsable(snapshot)),
   ];
   const knowledge: KnowledgeState = toKnowledge(aggregateAttention(states));
   const claim: string = claimFor(knowledge, flagged);

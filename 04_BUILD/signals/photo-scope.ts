@@ -4,35 +4,17 @@ import {
   sha256Digest,
   type Finding,
 } from "../contracts/evidence";
-import { dataKnowledge, type ListingSnapshot, type PhotoObservation } from "./photo-reuse";
+import type { ListingSnapshot } from "./photo-reuse";
+import {
+  aggregateAttention,
+  dataKnowledge,
+  distinctListingCount,
+  toKnowledge,
+} from "./signal-rule";
 
 export const SIGNAL_NAME = "photo-scope";
 export const DECISION_RULE =
   "photo scope covers current listing when every observation lists it; contradiction dominates; absent data is unknown";
-
-const RANK_KNOWN = 0;
-const RANK_UNKNOWN = 1;
-const RANK_CONTRADICTORY = 2;
-
-function attentionRank(state: KnowledgeState): number {
-  if (state === KnowledgeState.Contradictory) return RANK_CONTRADICTORY;
-  if (state === KnowledgeState.Unknown) return RANK_UNKNOWN;
-  return RANK_KNOWN;
-}
-
-function aggregateAttention(states: readonly KnowledgeState[]): number {
-  return states.reduce((highest, state) => Math.max(highest, attentionRank(state)), 0);
-}
-
-function toKnowledge(rank: number): KnowledgeState {
-  if (rank >= RANK_CONTRADICTORY) return KnowledgeState.Contradictory;
-  if (rank >= RANK_UNKNOWN) return KnowledgeState.Unknown;
-  return KnowledgeState.Known;
-}
-
-function distinctListingCount(observation: PhotoObservation): number {
-  return new Set(observation.listingIds).size;
-}
 
 function offScopeCount(snapshot: ListingSnapshot): number {
   return snapshot.observations.filter(
@@ -51,7 +33,7 @@ export async function evaluatePhotoScope(snapshot: ListingSnapshot): Promise<Fin
   const offScope: number = offScopeCount(snapshot);
   const states: readonly KnowledgeState[] = [
     ...snapshot.receipts.map((receipt) => receipt.knowledge),
-    dataKnowledge(snapshot),
+    dataKnowledge(snapshot.observations.length > 0),
   ];
   const knowledge: KnowledgeState = toKnowledge(aggregateAttention(states));
   const claim: string = claimFor(knowledge, offScope);

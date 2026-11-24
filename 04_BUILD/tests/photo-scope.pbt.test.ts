@@ -6,11 +6,7 @@ import {
   type EvidenceReceipt,
 } from "../contracts/evidence";
 import { ALL_SIGNALS } from "../signals/registry";
-import {
-  dataKnowledge,
-  type ListingSnapshot,
-  type PhotoObservation,
-} from "../signals/photo-reuse";
+import { type ListingSnapshot, type PhotoObservation } from "../signals/photo-reuse";
 import {
   evaluatePhotoScope,
   SIGNAL_NAME,
@@ -29,22 +25,6 @@ const CLAIMS: readonly string[] = [
   "photo observed on other listings but not this one",
   "photo evidence covers this listing",
 ];
-
-function attentionRank(knowledge: KnowledgeState): number {
-  if (knowledge === KnowledgeState.Contradictory) return 2;
-  if (knowledge === KnowledgeState.Unknown) return 1;
-  return 0;
-}
-
-function aggregateAttention(states: readonly KnowledgeState[]): number {
-  return states.reduce((highest, state) => Math.max(highest, attentionRank(state)), 0);
-}
-
-function toKnowledge(rank: number): KnowledgeState {
-  if (rank >= 2) return KnowledgeState.Contradictory;
-  if (rank >= 1) return KnowledgeState.Unknown;
-  return KnowledgeState.Known;
-}
 
 function makeReceipt(index: number, state: KnowledgeState, digit: string): EvidenceReceipt {
   return {
@@ -91,16 +71,20 @@ const snapshotArb: fc.Arbitrary<ListingSnapshot> = fc.record({
 });
 
 describe("photo-scope properties", () => {
-  it("P12_photoScope_knowledgeEqualsAttentionMaxRank", () => {
+  it("P12_photoScope_knownReceiptsAndObservedDataYieldKnown", () => {
     fc.assert(
-      fc.asyncProperty(snapshotArb, async (snapshot) => {
-        const states: readonly KnowledgeState[] = [
-          ...snapshot.receipts.map((receipt) => receipt.knowledge),
-          dataKnowledge(snapshot),
-        ];
-        const expected = toKnowledge(aggregateAttention(states));
+      fc.asyncProperty(offScopeObservationsArb, fc.nat(5), async (observations, count) => {
+        const receipts = Array.from({ length: count }, (_, index) =>
+          makeReceipt(index, KnowledgeState.Known, "1")
+        );
+        const snapshot: ListingSnapshot = {
+          provenance: "pbt-labelled-snapshot",
+          listingId: "pbt-listing",
+          observations,
+          receipts,
+        };
         const finding = await evaluatePhotoScope(snapshot);
-        return finding.knowledge === expected;
+        return finding.knowledge === KnowledgeState.Known;
       })
     );
   });

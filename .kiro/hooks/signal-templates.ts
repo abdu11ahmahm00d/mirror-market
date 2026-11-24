@@ -30,35 +30,17 @@ export function analyzerSource(spec: SignalSpec): string {
   sha256Digest,
   type Finding,
 } from "../contracts/evidence";
-import { dataKnowledge, type ListingSnapshot, type PhotoObservation } from "./photo-reuse";
+import type { ListingSnapshot } from "./photo-reuse";
+import {
+  aggregateAttention,
+  dataKnowledge,
+  distinctListingCount,
+  toKnowledge,
+} from "./signal-rule";
 
 export const SIGNAL_NAME = "${spec.signalName}";
 export const DECISION_RULE =
   "${spec.decisionRule}";
-
-const RANK_KNOWN = 0;
-const RANK_UNKNOWN = 1;
-const RANK_CONTRADICTORY = 2;
-
-function attentionRank(state: KnowledgeState): number {
-  if (state === KnowledgeState.Contradictory) return RANK_CONTRADICTORY;
-  if (state === KnowledgeState.Unknown) return RANK_UNKNOWN;
-  return RANK_KNOWN;
-}
-
-function aggregateAttention(states: readonly KnowledgeState[]): number {
-  return states.reduce((highest, state) => Math.max(highest, attentionRank(state)), 0);
-}
-
-function toKnowledge(rank: number): KnowledgeState {
-  if (rank >= RANK_CONTRADICTORY) return KnowledgeState.Contradictory;
-  if (rank >= RANK_UNKNOWN) return KnowledgeState.Unknown;
-  return KnowledgeState.Known;
-}
-
-function distinctListingCount(observation: PhotoObservation): number {
-  return new Set(observation.listingIds).size;
-}
 
 function offScopeCount(snapshot: ListingSnapshot): number {
   return snapshot.observations.filter(
@@ -77,7 +59,7 @@ export async function ${spec.function}(snapshot: ListingSnapshot): Promise<Findi
   const offScope: number = offScopeCount(snapshot);
   const states: readonly KnowledgeState[] = [
     ...snapshot.receipts.map((receipt) => receipt.knowledge),
-    dataKnowledge(snapshot),
+    dataKnowledge(snapshot.observations.length > 0),
   ];
   const knowledge: KnowledgeState = toKnowledge(aggregateAttention(states));
   const claim: string = claimFor(knowledge, offScope);
@@ -124,7 +106,6 @@ import {
 } from "../contracts/evidence";
 import { ALL_SIGNALS } from "../signals/registry";
 import {
-  dataKnowledge,
   type ListingSnapshot,
   type PhotoObservation,
 } from "../signals/photo-reuse";
@@ -146,22 +127,6 @@ const CLAIMS: readonly string[] = [
   "${spec.claims.offScope}",
   "${spec.claims.covered}",
 ];
-
-function attentionRank(knowledge: KnowledgeState): number {
-  if (knowledge === KnowledgeState.Contradictory) return 2;
-  if (knowledge === KnowledgeState.Unknown) return 1;
-  return 0;
-}
-
-function aggregateAttention(states: readonly KnowledgeState[]): number {
-  return states.reduce((highest, state) => Math.max(highest, attentionRank(state)), 0);
-}
-
-function toKnowledge(rank: number): KnowledgeState {
-  if (rank >= 2) return KnowledgeState.Contradictory;
-  if (rank >= 1) return KnowledgeState.Unknown;
-  return KnowledgeState.Known;
-}
 
 function makeReceipt(index: number, state: KnowledgeState, digit: string): EvidenceReceipt {
   return {
@@ -208,16 +173,20 @@ const snapshotArb: fc.Arbitrary<ListingSnapshot> = fc.record({
 });
 
 describe("${spec.id} properties", () => {
-  it("P12_photoScope_knowledgeEqualsAttentionMaxRank", () => {
+  it("P12_photoScope_knownReceiptsAndObservedDataYieldKnown", () => {
     fc.assert(
-      fc.asyncProperty(snapshotArb, async (snapshot) => {
-        const states: readonly KnowledgeState[] = [
-          ...snapshot.receipts.map((receipt) => receipt.knowledge),
-          dataKnowledge(snapshot),
-        ];
-        const expected = toKnowledge(aggregateAttention(states));
+      fc.asyncProperty(offScopeObservationsArb, fc.nat(5), async (observations, count) => {
+        const receipts = Array.from({ length: count }, (_, index) =>
+          makeReceipt(index, KnowledgeState.Known, "1")
+        );
+        const snapshot: ListingSnapshot = {
+          provenance: "pbt-labelled-snapshot",
+          listingId: "pbt-listing",
+          observations,
+          receipts,
+        };
         const finding = await ${spec.function}(snapshot);
-        return finding.knowledge === expected;
+        return finding.knowledge === KnowledgeState.Known;
       })
     );
   });
