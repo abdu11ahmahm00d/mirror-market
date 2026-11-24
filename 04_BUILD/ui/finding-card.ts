@@ -1,15 +1,10 @@
 import "./exhibits.css";
 import { KnowledgeState, type Finding } from "../contracts/evidence";
+import { decodeConfidence, decodeKnowledge } from "../contracts/evidence-vocabulary";
 import { makeElement } from "./dom";
 import { icon, SIGNAL_ICON } from "./icons";
 import { beginLoading } from "./loading-gate";
 import { orb } from "./orb";
-
-const STAMP_LABEL: Record<KnowledgeState, string> = {
-  [KnowledgeState.Known]: "OBSERVED",
-  [KnowledgeState.Unknown]: "UNKNOWN",
-  [KnowledgeState.Contradictory]: "CONTRADICTORY",
-};
 
 interface ExhibitCopy {
   readonly title: string;
@@ -101,7 +96,7 @@ function stampFor(state: KnowledgeState, sourceName: string): HTMLSpanElement {
   stamp.append(makeElement("span", "sr-only", "Status: "));
   const glyph = makeElement("span", "finding-card__glyph");
   glyph.append(state === KnowledgeState.Unknown ? icon("unknown", 16) : icon(SIGNAL_ICON[sourceName] ?? "status-ok", 16));
-  stamp.append(glyph, document.createTextNode(STAMP_LABEL[state]));
+  stamp.append(glyph, document.createTextNode(decodeKnowledge(state).label));
   return stamp;
 }
 
@@ -177,7 +172,7 @@ export function renderFindingCard(
     const evidenceList = makeElement("dl", "evidence-list");
     evidenceList.append(
       evidenceRow("SNAPSHOT", finding.source.snapshot),
-      evidenceRow("CONFIDENCE", finding.confidence.level),
+      evidenceRow("CONFIDENCE", decodeConfidence(finding.confidence.level).label),
       evidenceRow("BASIS", finding.confidence.basis)
     );
     const evidence = makeElement("div", "finding-card__evidence");

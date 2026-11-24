@@ -1,5 +1,6 @@
 import "./live-analysis.css";
 import { ConfidenceLevel, KnowledgeState, sha256Digest, type Finding } from "../contracts/evidence";
+import { decodeConfidence, decodeKnowledge } from "../contracts/evidence-vocabulary";
 import type { AnalyzeResponse } from "../server/schemas";
 import { renderAdapterTrace } from "./adapter-trace";
 import {
@@ -21,18 +22,6 @@ type StatusState = "idle" | "loading" | "ready" | "error";
 const ENDPOINT = "/api/analyze";
 const RAW_TEXT_BYTE_LIMIT = 65536;
 
-const KNOWLEDGE_BY_VALUE: Readonly<Record<string, KnowledgeState>> = {
-  KNOWN: KnowledgeState.Known,
-  UNKNOWN: KnowledgeState.Unknown,
-  CONTRADICTORY: KnowledgeState.Contradictory,
-};
-
-const LEVELS: Readonly<Record<string, ConfidenceLevel>> = {
-  DIRECT: ConfidenceLevel.Direct,
-  CORROBORATED: ConfidenceLevel.Corroborated,
-  SINGLE_SOURCE: ConfidenceLevel.SingleSource,
-};
-
 let keyBase = 100000;
 
 interface ErrorBody {
@@ -40,16 +29,35 @@ interface ErrorBody {
 }
 
 function toFinding(raw: AnalyzeResponse["findings"][number]): Finding {
+  const knowledge = decodeKnowledge(raw.knowledge);
+  const confidence = decodeConfidence(raw.confidence.level);
   return {
     claim: raw.claim,
     source: { name: raw.source.name, snapshot: raw.source.snapshot },
     digest: raw.digest,
     confidence: {
-      level: LEVELS[raw.confidence.level] ?? ConfidenceLevel.SingleSource,
+      level: (confidence.recognized ? confidence.value : raw.confidence.level) as ConfidenceLevel,
       basis: raw.confidence.basis,
     },
-    knowledge: KNOWLEDGE_BY_VALUE[raw.knowledge] ?? KnowledgeState.Unknown,
+    knowledge: knowledge.value as KnowledgeState,
   };
+}
+
+function renderVocabularyIssues(payload: AnalyzeResponse): HTMLElement | undefined {
+  const issues = payload.findings.flatMap((raw, index) => {
+    const decoded = [decodeKnowledge(raw.knowledge), decodeConfidence(raw.confidence.level)];
+    return decoded
+      .filter((result) => !result.recognized)
+      .map((result) => `FINDING ${index + 1} · ${result.label} · ${result.reason ?? ""}`);
+  });
+  if (issues.length === 0) return undefined;
+  const box = makeElement("section", "live-error");
+  box.setAttribute("role", "status");
+  box.append(
+    makeElement("p", "live-error__title", "UNRECOGNISED VOCABULARY · EXPLICIT UNKNOWN"),
+    ...issues.map((issue) => makeElement("p", "live-error__detail", issue))
+  );
+  return box;
 }
 
 async function caseDigest(payload: AnalyzeResponse): Promise<string> {
@@ -89,10 +97,12 @@ async function renderLiveResult(payload: AnalyzeResponse, sourceLabel: string): 
   analysis.append(exhibits, rail);
   keyBase += findings.length + 1;
 
+  const issues = renderVocabularyIssues(payload);
   section.append(
     head,
     renderScopeBand(unknowns, payload.snapshot.listingId, digest),
     analysis,
+    ...(issues === undefined ? [] : [issues]),
     renderChainOfCustody(findings.length, unknowns)
   );
   return section;

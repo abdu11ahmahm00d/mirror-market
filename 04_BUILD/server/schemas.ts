@@ -1,8 +1,10 @@
 import { z } from "zod";
+import {
+  ConfidenceWireSchema,
+  KnowledgeWireSchema,
+  StatusWireSchema,
+} from "../contracts/evidence-vocabulary";
 import { RAW_TEXT_BYTE_LIMIT } from "./config";
-
-const KnowledgeStateSchema = z.enum(["KNOWN", "UNKNOWN", "CONTRADICTORY"]);
-const ConfidenceLevelSchema = z.enum(["DIRECT", "CORROBORATED", "SINGLE_SOURCE"]);
 
 export const AnalyzeRequestSchema = z
   .object({
@@ -22,8 +24,8 @@ const FindingSchema = z.object({
   claim: z.string(),
   source: EvidenceSourceSchema,
   digest: z.string().regex(/^[0-9a-f]{64}$/),
-  confidence: z.object({ level: ConfidenceLevelSchema, basis: z.string() }),
-  knowledge: KnowledgeStateSchema,
+  confidence: z.object({ level: ConfidenceWireSchema, basis: z.string() }),
+  knowledge: KnowledgeWireSchema,
 });
 
 const PhotoObservationSchema = z.object({
@@ -42,7 +44,7 @@ const ListingSnapshotSchema = z.object({
 
 const TraceRecordSchema = z.object({
   adapter: z.string(),
-  status: z.enum(["ok", "unknown", "timeout", "error"]),
+  status: StatusWireSchema,
   durationMs: z.number().nonnegative(),
 });
 

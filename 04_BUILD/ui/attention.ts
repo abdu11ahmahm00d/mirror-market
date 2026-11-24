@@ -1,15 +1,11 @@
 import { KnowledgeState, type Finding } from "../contracts/evidence";
+import { decodeKnowledge } from "../contracts/evidence-vocabulary";
 import { makeElement } from "./dom";
 
-const ATTENTION_LABEL: Record<KnowledgeState, string> = {
-  [KnowledgeState.Known]: "OBSERVED",
-  [KnowledgeState.Unknown]: "UNKNOWN",
-  [KnowledgeState.Contradictory]: "CONTRADICTORY",
-};
-
 function attentionRank(state: KnowledgeState): number {
-  if (state === KnowledgeState.Contradictory) return 2;
-  if (state === KnowledgeState.Unknown) return 1;
+  const value = decodeKnowledge(state).value;
+  if (value === "CONTRADICTORY") return 2;
+  if (value === "UNKNOWN") return 1;
   return 0;
 }
 
@@ -23,7 +19,8 @@ function dominantState(findings: readonly Finding[]): KnowledgeState {
 
 export function renderAttention(findings: readonly Finding[]): HTMLElement {
   const dominant = findings.length === 0 ? KnowledgeState.Unknown : dominantState(findings);
-  const attention = makeElement("span", "attention", `ATTENTION · ${ATTENTION_LABEL[dominant]}`);
-  attention.dataset.state = dominant;
+  const decoded = decodeKnowledge(dominant);
+  const attention = makeElement("span", "attention", `ATTENTION · ${decoded.label}`);
+  attention.dataset.state = decoded.value;
   return attention;
 }

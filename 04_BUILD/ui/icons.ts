@@ -1,4 +1,5 @@
 import "./icons.css";
+import { decodeStatus, type StatusValue } from "../contracts/evidence-vocabulary";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -80,13 +81,16 @@ export function icon(name: IconName, size: IconSize = 16, stroke: 1.5 | 2 = 1.5,
   return svg;
 }
 
+const STATUS_GLYPH: Readonly<Record<StatusValue, IconName>> = {
+  OK: "status-ok",
+  UNKNOWN: "status-unknown",
+  TIMEOUT: "status-timeout",
+  ERROR: "status-error",
+  RESERVED: "status-reserved",
+};
+
 export function statusIcon(status: string, size: IconSize = 16): SVGSVGElement {
-  const key = status.toUpperCase();
-  if (key === "OK" || key === "READY" || key === "KNOWN" || key === "OBSERVED") return icon("status-ok", size);
-  if (key === "UNKNOWN") return icon("status-unknown", size);
-  if (key === "TIMEOUT") return icon("status-timeout", size);
-  if (key === "ERROR" || key === "FAILED") return icon("status-error", size);
-  return icon("status-reserved", size);
+  return icon(STATUS_GLYPH[decodeStatus(status).value], size);
 }
 
 export const SIGNAL_ICON: Readonly<Record<string, IconName>> = {
