@@ -208,8 +208,6 @@ a {
 .verdict-stamp--masthead {
   align-self: flex-end;
   justify-self: end;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-sm);
 }
 
 .case-head__brandline {

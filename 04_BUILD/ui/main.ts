@@ -8,7 +8,6 @@ import {
   renderChainOfCustody,
   renderDocket,
   renderFileChip,
-  renderFileTab,
   renderScopeBand,
 } from "./case-board";
 import { caseDigest, filingStamp, shortDigest } from "./case-record";
@@ -112,16 +111,7 @@ async function main(): Promise<void> {
   const mastheadMeta = makeElement("div", "case-head__meta");
   const mastheadStamp = makeElement("span", "verdict-stamp verdict-stamp--masthead", "NOT A VERDICT");
   mastheadStamp.setAttribute("aria-hidden", "true");
-  mastheadMeta.append(
-    icon("brand"),
-    mastheadStamp,
-    renderDocket([
-      filingStamp(),
-      "SOURCE · LISTING URL / RAW PASTE / LABELLED FIXTURE",
-      "FOUR SIGNALS · FOUR ADAPTERS",
-    ]),
-    renderFileTab("NEW INTAKE")
-  );
+  mastheadMeta.append(mastheadStamp);
   masthead.append(mastheadLeft, mastheadMeta);
 
   const offline = await renderOfflineFixtures();
