@@ -25,6 +25,7 @@ export const TAVILY_API_KEY: string | undefined = serverEnv.TAVILY_API_KEY;
 export const OUTBOUND_HOSTS: ReadonlySet<string> = new Set([
   "huggingface.co",
   "router.huggingface.co",
+  "archive.org",
   "web.archive.org",
   "fakestoreapi.com",
   "text.pollinations.ai",
@@ -42,6 +43,7 @@ export const ENDPOINTS = Object.freeze({
   hfInference: "https://router.huggingface.co/hf-inference",
   hfWhoami: "https://huggingface.co/api/whoami-v2",
   waybackCdx: "https://web.archive.org/cdx/search/cdx",
+  waybackAvailable: "https://archive.org/wayback/available",
   marketplaceSearch: "https://fakestoreapi.com/products",
   pollinationsText: "https://text.pollinations.ai/",
   tavilyExtract: "https://api.tavily.com/extract",
