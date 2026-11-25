@@ -94,6 +94,7 @@ async function renderLiveResult(
   const allFindings = payload.findings.map(toFinding);
   const findings = retrieval === undefined ? allFindings : allFindings.filter((item) => item.source.name !== retrieval.url);
   const unknowns = findings.filter((finding) => finding.knowledge === KnowledgeState.Unknown).length;
+  const known = findings.length - unknowns;
   const digest = await caseDigest(
     payload.snapshot.provenance,
     payload.snapshot.listingId,
@@ -126,6 +127,7 @@ async function renderLiveResult(
   section.append(
     head,
     renderScopeBand(
+      known,
       unknowns,
       payload.snapshot.listingId,
       digest,

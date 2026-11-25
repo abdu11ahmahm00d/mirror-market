@@ -29,6 +29,7 @@ async function renderFixture(
 ): Promise<HTMLElement> {
   const section = makeElement("section", "fixture case-board");
   const unknowns = findings.filter((finding) => finding.knowledge === KnowledgeState.Unknown).length;
+  const known = findings.length - unknowns;
   const digest = await caseDigest(
     snapshot.provenance,
     snapshot.listingId,
@@ -68,7 +69,7 @@ async function renderFixture(
 
   section.append(
     head,
-    renderScopeBand(unknowns, snapshot.listingId, digest),
+    renderScopeBand(known, unknowns, snapshot.listingId, digest),
     analysis,
     renderHandoffCard(findings, index),
     renderChainOfCustody(findings.length, unknowns)

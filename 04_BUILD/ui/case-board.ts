@@ -81,6 +81,7 @@ export function renderRetrievalUnknown(receipt: RetrievalReceipt): HTMLElement {
 }
 
 export function renderScopeBand(
+  knownCount: number,
   unknownCount: number,
   listingId = "CASE RECORD",
   digest = "",
@@ -93,10 +94,16 @@ export function renderScopeBand(
   const stamp = makeElement("span", "verdict-stamp", "NOT A VERDICT");
   stamp.setAttribute("aria-hidden", "true");
 
+  const headline =
+    knownCount === 0
+      ? "NO KNOWN FLAGS"
+      : knownCount === 1
+        ? "1 KNOWN OBSERVATION"
+        : `${knownCount} KNOWN OBSERVATIONS`;
   const body = makeElement("div", "scope-band__body");
   const lead = makeElement("p", "scope-band__lead");
   lead.append(
-    document.createTextNode("NO KNOWN FLAGS "),
+    document.createTextNode(`${headline} `),
     makeElement("span", "scope-band__scope", "within the four signals run")
   );
   body.append(
