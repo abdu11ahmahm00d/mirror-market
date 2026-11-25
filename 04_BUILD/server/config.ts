@@ -82,7 +82,7 @@ function isBlockedIpv4(host: string): boolean {
   if (parts.length !== 4) return false;
   const octets = parts.map((part: string): number => Number(part));
   if (octets.some((value: number): boolean => !Number.isInteger(value) || value < 0 || value > 255)) {
-    return true;
+    return false;
   }
   const [a, b, c] = octets;
   if (a === 0 || a === 10 || a === 127) return true;

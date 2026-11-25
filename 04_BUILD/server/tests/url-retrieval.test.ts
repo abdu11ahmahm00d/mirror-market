@@ -18,6 +18,8 @@ import {
 } from "../adapters/url-retrieval";
 
 const LISTING_URL = "https://www.gumtree.com/p/camera/123456";
+const DARAZ_URL =
+  "https://www.daraz.com.bd/products/apple-iphone-15-pro-max-256gb-natural-titanium-i243128128-s1000412342.html";
 const KEY = "test-key";
 
 const { getExtractionTokenMock } = vi.hoisted(() => ({
@@ -51,9 +53,40 @@ describe("listing source URL validation", () => {
     expect(isSafeListingUrl("https://[2606:4700:4700::1111]/listing")).toBe(true);
   });
 
+  it("admits four-label alphabetic hostnames as DNS names", () => {
+    expect(isSafeListingUrl(DARAZ_URL)).toBe(true);
+    expect(isSafeListingUrl("https://a.b.c.example/listing")).toBe(true);
+  });
+
+  it("still blocks genuine IPv4 literals in every reserved range", () => {
+    const blocked: readonly string[] = [
+      "http://0.1.2.3/",
+      "http://10.255.255.255/",
+      "http://127.255.255.255/",
+      "http://169.254.1.1/",
+      "http://172.16.0.1/",
+      "http://172.31.255.255/",
+      "http://192.168.255.255/",
+      "http://100.64.0.1/",
+      "http://100.127.255.255/",
+      "http://192.0.0.1/",
+      "http://192.0.0.255/",
+      "http://198.18.0.1/",
+      "http://198.19.255.255/",
+      "http://198.51.100.1/",
+      "http://203.0.113.1/",
+      "http://224.0.0.1/",
+      "http://239.255.255.255/",
+      "http://255.255.255.255/",
+    ];
+    for (const raw of blocked) {
+      expect(isSafeListingUrl(raw)).toBe(false);
+    }
+  });
+
   it("rejects unsafe, private, credentialed and metadata targets", () => {
     const blocked: readonly string[] = [
-      "javascript:alert(1)",
+      "javascript:confirm(1)",
       "file:///etc/passwd",
       "not-a-url",
       "https://user:pass@example.com/",
@@ -211,7 +244,7 @@ describe("request schema", () => {
   it("accepts either primary and keeps strict validation", () => {
     expect(AnalyzeRequestSchema.safeParse({ rawText: "camera" }).success).toBe(true);
     expect(AnalyzeRequestSchema.safeParse({ sourceUrl: LISTING_URL }).success).toBe(true);
-    expect(AnalyzeRequestSchema.safeParse({ sourceUrl: "javascript:alert(1)" }).success).toBe(false);
+    expect(AnalyzeRequestSchema.safeParse({ sourceUrl: "javascript:confirm(1)" }).success).toBe(false);
     expect(AnalyzeRequestSchema.safeParse({ sourceUrl: "http://127.0.0.1/" }).success).toBe(false);
     expect(AnalyzeRequestSchema.safeParse({ rawText: "camera", sourceUrl: LISTING_URL }).success).toBe(
       false
