@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "mirror-market": {
+      "command": "node",
+      "args": [
+        "--experimental-transform-types",
+        "--import",
+        "./04_BUILD/server/register.mjs",
+        "./04_BUILD/mcp/index.ts"
+      ],
+      "disabled": false,
+      "autoApprove": [
+        "explain_evidence",
+        "compare_prices",
+        "photo_reuse"
+      ]
+    }
+  }
+}
