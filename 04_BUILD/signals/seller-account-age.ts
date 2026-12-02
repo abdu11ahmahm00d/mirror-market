@@ -5,7 +5,7 @@ import {
   type Finding,
 } from "../contracts/evidence";
 import type { ListingSnapshot } from "./photo-reuse";
-import { aggregateAttention, dataKnowledge, toKnowledge } from "./signal-rule";
+import { signalKnowledge } from "./signal-rule";
 
 export const SIGNAL_NAME = "seller-account-age";
 export const ACCOUNT_AGE_MIN_DAYS = 30;
@@ -29,11 +29,7 @@ function claimFor(knowledge: KnowledgeState, young: boolean): string {
 export async function evaluateSellerAccountAge(snapshot: ListingSnapshot): Promise<Finding> {
   const usable: boolean = ageIsUsable(snapshot);
   const young: boolean = usable && (snapshot.accountAgeDays as number) < ACCOUNT_AGE_MIN_DAYS;
-  const states: readonly KnowledgeState[] = [
-    ...snapshot.receipts.map((receipt) => receipt.knowledge),
-    dataKnowledge(ageIsUsable(snapshot)),
-  ];
-  const knowledge: KnowledgeState = toKnowledge(aggregateAttention(states));
+  const knowledge: KnowledgeState = signalKnowledge(snapshot.receipts, usable);
   const claim: string = claimFor(knowledge, young);
   const evidence: string = [
     SIGNAL_NAME,

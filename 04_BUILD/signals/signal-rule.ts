@@ -1,4 +1,4 @@
-import { KnowledgeState } from "../contracts/evidence";
+import { KnowledgeState, type EvidenceReceipt } from "../contracts/evidence";
 
 const RANK_KNOWN = 0;
 const RANK_UNKNOWN = 1;
@@ -30,4 +30,16 @@ export function distinctListingCount(observation: ListingObservation): number {
 
 export function dataKnowledge(hasData: boolean): KnowledgeState {
   return hasData ? KnowledgeState.Known : KnowledgeState.Unknown;
+}
+
+export function signalKnowledge(
+  receipts: readonly EvidenceReceipt[],
+  hasData: boolean
+): KnowledgeState {
+  const reported: readonly KnowledgeState[] = receipts
+    .map((receipt) => receipt.knowledge)
+    .filter((state) => state !== KnowledgeState.Unknown);
+  return toKnowledge(
+    Math.max(aggregateAttention(reported), attentionRank(dataKnowledge(hasData)))
+  );
 }

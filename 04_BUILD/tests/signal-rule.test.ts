@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { KnowledgeState, type Finding } from "../contracts/evidence";
+import {
+  ConfidenceLevel,
+  KnowledgeState,
+  type EvidenceReceipt,
+  type Finding,
+} from "../contracts/evidence";
 import { FIXTURES } from "../fixtures";
 import {
   evaluatePhotoReuse,
@@ -135,6 +140,110 @@ describe("byte-identical findings after rule extraction", () => {
         const second: Finding = await evaluate(snapshot);
         expect(JSON.stringify(first)).toBe(JSON.stringify(second));
       }
+    }
+  });
+});
+
+describe("unknown receipts do not suppress supported findings", () => {
+  const CASES: readonly (readonly [
+    string,
+    (snapshot: ListingSnapshot) => Promise<Finding>,
+    string,
+    string
+  ])[] = [
+    [
+      "photo-reuse",
+      evaluatePhotoReuse,
+      "no photo reuse found across listings",
+      "conflicting photo-reuse evidence across receipts",
+    ],
+    [
+      "photo-scope",
+      evaluatePhotoScope,
+      "photo evidence covers this listing",
+      "conflicting photo-scope evidence across receipts",
+    ],
+    [
+      "seller-account-age",
+      evaluateSellerAccountAge,
+      "seller account is younger than thirty days",
+      "conflicting seller account age evidence across receipts",
+    ],
+    [
+      "pressure-language",
+      evaluatePressureLanguage,
+      "three or more listed pressure phrases detected in listing text",
+      "conflicting pressure-language evidence across receipts",
+    ],
+  ];
+
+  function receipt(name: string, state: KnowledgeState): EvidenceReceipt {
+    return {
+      claim: "adapter filed no verifiable data",
+      source: { name, snapshot: "live-snapshot" },
+      digest: "b".repeat(64),
+      confidence: { level: ConfidenceLevel.SingleSource, basis: name },
+      knowledge: state,
+    };
+  }
+
+  const supported: ListingSnapshot = {
+    provenance: "live:marketplace-listing",
+    listingId: "listing-1",
+    observations: [{ imageId: "img-1", listingIds: ["listing-1"] }],
+    receipts: [receipt("live:wayback-cdx", KnowledgeState.Unknown)],
+    accountAgeDays: 12,
+    listingText: "Act now. Limited time. Last chance.",
+  };
+
+  it("keeps KNOWN when an unrelated adapter receipt is UNKNOWN", async () => {
+    for (const [name, evaluate, expectedClaim] of CASES) {
+      const finding: Finding = await evaluate(supported);
+      expect(finding.knowledge, name).toBe(KnowledgeState.Known);
+      expect(finding.claim, name).toBe(expectedClaim);
+    }
+  });
+
+  it("still files the failed receipt in evidence without inventing a claim from it", async () => {
+    const withoutReceipt: ListingSnapshot = { ...supported, receipts: [] };
+    for (const [name, evaluate, expectedClaim] of CASES) {
+      const withReceipt: Finding = await evaluate(supported);
+      const without: Finding = await evaluate(withoutReceipt);
+      expect(withReceipt.digest, name).not.toBe(without.digest);
+      expect(withReceipt.claim, name).toBe(expectedClaim);
+      expect(withReceipt.claim, name).not.toContain("unknown");
+    }
+  });
+
+  it("returns UNKNOWN when the signal's own data is absent or invalid", async () => {
+    const absent: ListingSnapshot = {
+      ...supported,
+      observations: [],
+      receipts: [
+        receipt("live:hf-extraction", KnowledgeState.Known),
+        receipt("live:wayback-cdx", KnowledgeState.Unknown),
+      ],
+      accountAgeDays: -1,
+      listingText: "",
+    };
+    for (const [name, evaluate] of CASES) {
+      const finding: Finding = await evaluate(absent);
+      expect(finding.knowledge, name).toBe(KnowledgeState.Unknown);
+    }
+  });
+
+  it("keeps CONTRADICTORY dominance over supported data and UNKNOWN receipts", async () => {
+    const contradicted: ListingSnapshot = {
+      ...supported,
+      receipts: [
+        receipt("live:wayback-cdx", KnowledgeState.Unknown),
+        receipt("seller-assertion", KnowledgeState.Contradictory),
+      ],
+    };
+    for (const [name, evaluate, , expectedConflictClaim] of CASES) {
+      const finding: Finding = await evaluate(contradicted);
+      expect(finding.knowledge, name).toBe(KnowledgeState.Contradictory);
+      expect(finding.claim, name).toBe(expectedConflictClaim);
     }
   });
 });

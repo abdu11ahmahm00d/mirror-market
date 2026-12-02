@@ -5,7 +5,7 @@ import {
   type Finding,
 } from "../contracts/evidence";
 import type { ListingSnapshot } from "./photo-reuse";
-import { aggregateAttention, dataKnowledge, toKnowledge } from "./signal-rule";
+import { signalKnowledge } from "./signal-rule";
 
 export const SIGNAL_NAME = "pressure-language";
 export const PRESSURE_PHRASE_THRESHOLD = 3;
@@ -46,11 +46,7 @@ function claimFor(knowledge: KnowledgeState, flagged: boolean): string {
 export async function evaluatePressureLanguage(snapshot: ListingSnapshot): Promise<Finding> {
   const count: number = matchedPhraseCount(snapshot);
   const flagged: boolean = textIsUsable(snapshot) && count >= PRESSURE_PHRASE_THRESHOLD;
-  const states: readonly KnowledgeState[] = [
-    ...snapshot.receipts.map((receipt) => receipt.knowledge),
-    dataKnowledge(textIsUsable(snapshot)),
-  ];
-  const knowledge: KnowledgeState = toKnowledge(aggregateAttention(states));
+  const knowledge: KnowledgeState = signalKnowledge(snapshot.receipts, textIsUsable(snapshot));
   const claim: string = claimFor(knowledge, flagged);
   const evidence: string = [
     SIGNAL_NAME,

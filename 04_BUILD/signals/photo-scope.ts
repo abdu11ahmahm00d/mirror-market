@@ -5,12 +5,7 @@ import {
   type Finding,
 } from "../contracts/evidence";
 import type { ListingSnapshot } from "./photo-reuse";
-import {
-  aggregateAttention,
-  dataKnowledge,
-  distinctListingCount,
-  toKnowledge,
-} from "./signal-rule";
+import { distinctListingCount, signalKnowledge } from "./signal-rule";
 
 export const SIGNAL_NAME = "photo-scope";
 export const DECISION_RULE =
@@ -31,11 +26,10 @@ function claimFor(knowledge: KnowledgeState, offScope: number): string {
 
 export async function evaluatePhotoScope(snapshot: ListingSnapshot): Promise<Finding> {
   const offScope: number = offScopeCount(snapshot);
-  const states: readonly KnowledgeState[] = [
-    ...snapshot.receipts.map((receipt) => receipt.knowledge),
-    dataKnowledge(snapshot.observations.length > 0),
-  ];
-  const knowledge: KnowledgeState = toKnowledge(aggregateAttention(states));
+  const knowledge: KnowledgeState = signalKnowledge(
+    snapshot.receipts,
+    snapshot.observations.length > 0
+  );
   const claim: string = claimFor(knowledge, offScope);
   const evidence: string = [
     SIGNAL_NAME,

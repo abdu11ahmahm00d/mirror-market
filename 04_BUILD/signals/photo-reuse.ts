@@ -5,12 +5,7 @@ import {
   type EvidenceReceipt,
   type Finding,
 } from "../contracts/evidence";
-import {
-  aggregateAttention,
-  dataKnowledge,
-  distinctListingCount,
-  toKnowledge,
-} from "./signal-rule";
+import { distinctListingCount, signalKnowledge } from "./signal-rule";
 
 export const SIGNAL_NAME = "photo-reuse";
 export const REUSE_LISTING_THRESHOLD = 2;
@@ -48,11 +43,10 @@ function claimFor(knowledge: KnowledgeState, reused: boolean): string {
 
 export async function evaluatePhotoReuse(snapshot: ListingSnapshot): Promise<Finding> {
   const reused: boolean = reuseDetected(snapshot);
-  const states: readonly KnowledgeState[] = [
-    ...snapshot.receipts.map((receipt) => receipt.knowledge),
-    dataKnowledge(snapshot.observations.length > 0),
-  ];
-  const knowledge: KnowledgeState = toKnowledge(aggregateAttention(states));
+  const knowledge: KnowledgeState = signalKnowledge(
+    snapshot.receipts,
+    snapshot.observations.length > 0
+  );
   const claim: string = claimFor(knowledge, reused);
   const evidence: string = [
     SIGNAL_NAME,
