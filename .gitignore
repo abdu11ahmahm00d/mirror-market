@@ -28,3 +28,6 @@ SUBMISSION_ABOUT.md
 marketing/stageshow/**/REHEARSAL.md
 marketing/stageshow/gold/
 CONTEXT.md
+
+.vercel
+.env*

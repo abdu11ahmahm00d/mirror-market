@@ -19,6 +19,20 @@ function securityHeaders(_req: Request, res: Response, next: NextFunction): void
   next();
 }
 
+function isDeployedOrigin(origin: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.origin !== origin) return false;
+  if (url.port !== "" || url.username !== "" || url.password !== "") return false;
+  const host = url.hostname;
+  if (!/^[a-z0-9-]+\.vercel\.app$/.test(host)) return false;
+  return !host.startsWith("-") && !host.endsWith("-");
+}
+
 function createSameOriginGuard(port: number): RequestHandler {
   const origins: ReadonlySet<string> = new Set([
     `http://localhost:${port}`,
@@ -31,7 +45,7 @@ function createSameOriginGuard(port: number): RequestHandler {
       return;
     }
     const origin = Array.isArray(header) ? header[0] : header;
-    if (origin !== undefined && origins.has(origin)) {
+    if (origin !== undefined && (origins.has(origin) || isDeployedOrigin(origin))) {
       next();
       return;
     }
