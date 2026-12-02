@@ -1,0 +1,22 @@
+{
+  "verified_at": "2026-12-03",
+  "config": ".kiro/settings/mcp.json",
+  "command": [
+    "node",
+    "--experimental-transform-types",
+    "--import",
+    "./04_BUILD/server/register.mjs",
+    "./04_BUILD/mcp/index.ts"
+  ],
+  "tools_listed": [
+    "explain_evidence",
+    "compare_prices",
+    "photo_reuse"
+  ],
+  "tool_calls": {
+    "explain_evidence": "OK",
+    "compare_prices": "OK",
+    "photo_reuse": "OK"
+  },
+  "note": "Verified with an MCP client against the exact stdio command from the config; all three read-only tools listed and answered."
+}
