@@ -59,3 +59,7 @@ Property tests use fast-check. One property falsified the assumption that more e
 ## Limits
 
 Live marketplace pages often block extraction. A blocked or empty retrieval is filed as UNKNOWN, not inferred. Individual marketplace listings are rarely in the Wayback Machine, so a missing archive becomes an UNKNOWN receipt. An unrelated UNKNOWN can still suppress a supported finding. The Price Past timeline uses fixture data and makes no live archive call.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
